@@ -14,6 +14,7 @@ from verifiers.v1.utils.artifacts import collect
 
 from rlvr_coding_env.families.common import EVAL_SEED_BASE
 from rlvr_coding_env.families.common.grading import grade_function
+from rlvr_coding_env.families.common.guards import RolloutGuardMixin
 from rlvr_coding_env.families.decompile.generator import generate
 
 REPO_ROOT = "/app/repo"
@@ -32,9 +33,11 @@ class DecompileData(vf.TaskData):
     example_output: int
     hidden_inputs: list[list[int]]
     access: str = "default"
+    loop_guard: bool = True
+    max_tool_output_chars: int | None = None
 
 
-class DecompileTask(vf.Task[DecompileData]):
+class DecompileTask(RolloutGuardMixin, vf.Task[DecompileData]):
     NEEDS_CONTAINER = True
 
     async def setup(self, trace: vf.Trace, runtime: vf.Runtime) -> None:
@@ -201,6 +204,8 @@ class DecompileTasksetConfig(vf.TasksetConfig):
     split: Literal["train", "eval"] = "train"
     level: int = Field(0, ge=0, le=8)
     access: Literal["default", "blackbox", "static"] = "default"
+    loop_guard: bool = True
+    max_tool_output_chars: int | None = Field(None, ge=200)
 
 
 class DecompileTaskset(vf.Taskset[DecompileTask, DecompileTasksetConfig]):
@@ -263,6 +268,8 @@ class DecompileTaskset(vf.Taskset[DecompileTask, DecompileTasksetConfig]):
                 example_output=instance.example_output,
                 hidden_inputs=instance.hidden_inputs,
                 access=self.config.access,
+                loop_guard=self.config.loop_guard,
+                max_tool_output_chars=self.config.max_tool_output_chars,
                 image="rlvr-keygen:0.2",
                 agent_user="agent" if self.config.access == "blackbox" else None,
                 workdir=REPO_ROOT,

@@ -14,6 +14,7 @@ from verifiers.v1.utils.artifacts import collect
 
 from rlvr_coding_env.families.common import EVAL_SEED_BASE
 from rlvr_coding_env.families.common.grading import grade_function
+from rlvr_coding_env.families.common.guards import RolloutGuardMixin
 from rlvr_coding_env.families.keygen.generator import generate
 
 REPO_ROOT = "/app/repo"
@@ -31,9 +32,11 @@ class KeygenData(vf.TaskData):
     example_name: str
     example_serial: str
     hidden_names: list[str]
+    loop_guard: bool = True
+    max_tool_output_chars: int | None = None
 
 
-class KeygenTask(vf.Task[KeygenData]):
+class KeygenTask(RolloutGuardMixin, vf.Task[KeygenData]):
     NEEDS_CONTAINER = True
 
     async def setup(self, trace: vf.Trace, runtime: vf.Runtime) -> None:
@@ -198,6 +201,8 @@ class KeygenTasksetConfig(vf.TasksetConfig):
     split: Literal["train", "eval"] = "train"
     level: int = Field(0, ge=0, le=6)
     access: Literal["default", "blackbox", "static"] = "default"
+    loop_guard: bool = True
+    max_tool_output_chars: int | None = Field(None, ge=200)
 
 
 class KeygenTaskset(vf.Taskset[KeygenTask, KeygenTasksetConfig]):
@@ -263,6 +268,8 @@ class KeygenTaskset(vf.Taskset[KeygenTask, KeygenTasksetConfig]):
                 example_name=instance.example_name,
                 example_serial=instance.example_serial,
                 hidden_names=instance.hidden_names,
+                loop_guard=self.config.loop_guard,
+                max_tool_output_chars=self.config.max_tool_output_chars,
                 image="rlvr-keygen:0.2",
                 workdir=REPO_ROOT,
                 network=vf.NetworkPolicyConfig(allow=[]),
