@@ -14,6 +14,7 @@ from verifiers.v1.utils.artifacts import collect
 
 from rlvr_coding_env.families.common import EVAL_SEED_BASE
 from rlvr_coding_env.families.common.grading import grade_function
+from rlvr_coding_env.families.common.guards import RolloutGuardMixin
 from rlvr_coding_env.families.formats.generator import generate
 
 REPO_ROOT = "/app/repo"
@@ -34,9 +35,11 @@ class FormatsData(vf.TaskData):
     hidden_files_hex: list[str]
     valid_count: int
     access: str = "default"
+    loop_guard: bool = True
+    max_tool_output_chars: int | None = None
 
 
-class FormatsTask(vf.Task[FormatsData]):
+class FormatsTask(RolloutGuardMixin, vf.Task[FormatsData]):
     NEEDS_CONTAINER = True
 
     async def setup(self, trace: vf.Trace, runtime: vf.Runtime) -> None:
@@ -230,6 +233,8 @@ class FormatsTasksetConfig(vf.TasksetConfig):
     split: Literal["train", "eval"] = "train"
     level: int = Field(0, ge=0, le=4)
     access: Literal["default", "blackbox", "static"] = "default"
+    loop_guard: bool = True
+    max_tool_output_chars: int | None = Field(None, ge=200)
 
 
 class FormatsTaskset(vf.Taskset[FormatsTask, FormatsTasksetConfig]):
@@ -296,6 +301,8 @@ class FormatsTaskset(vf.Taskset[FormatsTask, FormatsTasksetConfig]):
                 hidden_files_hex=[data.hex() for data in instance.hidden_files],
                 valid_count=instance.valid_count,
                 access=self.config.access,
+                loop_guard=self.config.loop_guard,
+                max_tool_output_chars=self.config.max_tool_output_chars,
                 image="rlvr-keygen:0.2",
                 agent_user="agent" if self.config.access == "blackbox" else None,
                 workdir=REPO_ROOT,
