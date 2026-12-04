@@ -69,6 +69,40 @@ def test_generation_is_deterministic_and_has_required_hidden_shapes(level: int):
             assert instance.expected_files == ["prog"]
 
 
+def test_level_zero_is_single_fold_stage_with_single_step_finalizer():
+    fold_markers = (
+        "acc = (acc + x) & MASK",
+        "acc ^= x",
+        "acc = (acc * 0x",
+    )
+    for seed in range(100):
+        instance = generate(seed, 0)
+        reference_source = instance.reference_source
+        reference_lines = reference_source.splitlines()
+        assert sum(marker in reference_source for marker in fold_markers) == 1
+        assert sum(
+            line.startswith("    acc ^= acc >> ") for line in reference_lines
+        ) == 1
+        assert not any(
+            line.startswith("    acc = (acc * 0x") for line in reference_lines
+        )
+        assert "final_multiplier" not in instance.c_source
+        assert "final_b" not in instance.c_source
+        initial_line = next(
+            line
+            for line in reference_lines
+            if line.startswith("    acc = 0x")
+        )
+        initial = int(initial_line.strip().split("0x")[1], 16)
+        assert instance.raw_constants[0] == initial
+        assert all(
+            f"0x{value:08X}u" in instance.c_source
+            for value in instance.raw_constants
+        )
+        reference = _reference(reference_source)
+        assert len({reference(xs) for xs in instance.hidden_inputs}) > 1
+
+
 @pytest.mark.skipif(shutil.which("gcc") is None, reason="host gcc is unavailable")
 @pytest.mark.parametrize("level", range(9))
 def test_reference_matches_compiled_program_on_200_inputs_per_seed(

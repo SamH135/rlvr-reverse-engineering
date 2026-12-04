@@ -8,7 +8,7 @@ import string
 from dataclasses import dataclass
 
 MASK = 0xFFFFFFFF
-OPS_PER_LEVEL = {0: 2, 1: 2, 2: 3, 3: 4, 4: 4, 5: 8, 6: 8}
+OPS_PER_LEVEL = {0: 2, 1: 1, 2: 3, 3: 4, 4: 4, 5: 8, 6: 8}
 NAME_CHARS = string.ascii_letters + string.digits
 
 
@@ -69,14 +69,18 @@ def _reference_source(
     final_a: int,
     multiplier: int,
     final_b: int,
+    level: int,
 ) -> str:
-    lines = [
-        f"TABLE = {tuple(table)!r}",
-        "",
-        "def serial(name: str) -> str:",
-        f"    h = 0x{initial:08X}",
-        '    for i, c in enumerate(name.encode("ascii")):',
-    ]
+    lines = []
+    if level != 1 or any(op.kind == "table" for op in operations):
+        lines.extend([f"TABLE = {tuple(table)!r}", ""])
+    lines.extend(
+        [
+            "def serial(name: str) -> str:",
+            f"    h = 0x{initial:08X}",
+            '    for i, c in enumerate(name.encode("ascii")):',
+        ]
+    )
     for operation in operations:
         if operation.kind == "rotl_xor":
             rotate = operation.value
@@ -92,11 +96,17 @@ def _reference_source(
             lines.append("        h = (h ^ TABLE[(c + i) & 15]) & 0xFFFFFFFF")
         else:
             lines.append(f"        h = (h + (c << {operation.value})) & 0xFFFFFFFF")
+    final_lines = [f"    h ^= h >> {final_a}"]
+    if level != 1:
+        final_lines.extend(
+            [
+                f"    h = (h * 0x{multiplier:08X}) & 0xFFFFFFFF",
+                f"    h ^= h >> {final_b}",
+            ]
+        )
     lines.extend(
         [
-            f"    h ^= h >> {final_a}",
-            f"    h = (h * 0x{multiplier:08X}) & 0xFFFFFFFF",
-            f"    h ^= h >> {final_b}",
+            *final_lines,
             '    return f"{h >> 16:04X}-{h & 0xFFFF:04X}"',
             "",
         ]
@@ -143,10 +153,10 @@ def _c_source(
     if encoded:
         lines.append(f"static volatile uint32_t decode_key = 0x{key:08X}u;")
     c_table = ", ".join(constant(value) for value in table)
+    if level != 1 or any(op.kind == "table" for op in operations):
+        lines.extend([f"static const uint32_t table[16] = {{{c_table}}};", ""])
     lines.extend(
         [
-            f"static const uint32_t table[16] = {{{c_table}}};",
-            "",
             "static int valid_name(const char *name) {",
             "    size_t n = strlen(name);",
             "    if (n < 3 || n > 16) return 0;",
@@ -192,11 +202,17 @@ def _c_source(
             lines.append(f"        h += c << {operation.value};")
     lines.append("    }")
     suffix = " ^ decode_key" if encoded else ""
+    final_lines = [f"    h ^= h >> {final_a};"]
+    if level != 1:
+        final_lines.extend(
+            [
+                f"    h *= ({constant(multiplier)}{suffix});",
+                f"    h ^= h >> {final_b};",
+            ]
+        )
     lines.extend(
         [
-            f"    h ^= h >> {final_a};",
-            f"    h *= ({constant(multiplier)}{suffix});",
-            f"    h ^= h >> {final_b};",
+            *final_lines,
             "    char expected[10];",
             '    snprintf(expected, sizeof(expected), "%04X-%04X",',
             "             (unsigned)(h >> 16), (unsigned)(h & 0xFFFF));",
@@ -407,7 +423,7 @@ def generate(seed: int, level: int) -> KeygenInstance:
         seed, level
     )
     reference_source = _reference_source(
-        initial, table, operations, final_a, multiplier, final_b
+        initial, table, operations, final_a, multiplier, final_b, level
     )
     check_c_source = _c_source(
         level,
