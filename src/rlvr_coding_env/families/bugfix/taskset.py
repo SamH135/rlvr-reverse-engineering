@@ -14,6 +14,7 @@ from verifiers.v1.utils.artifacts import collect
 
 from rlvr_coding_env.families.bugfix.generator import generate
 from rlvr_coding_env.families.common import EVAL_SEED_BASE
+from rlvr_coding_env.families.common.guards import RolloutGuardMixin
 
 REPO_ROOT = "/app/repo"
 GRADER_ROOT = "/grader"
@@ -31,9 +32,11 @@ class BugfixData(vf.TaskData):
     protected_hashes: dict[str, str]
     hidden_cases: list[list[object]]
     reference_source: str
+    loop_guard: bool = True
+    max_tool_output_chars: int | None = None
 
 
-class BugfixTask(vf.Task[BugfixData]):
+class BugfixTask(RolloutGuardMixin, vf.Task[BugfixData]):
     NEEDS_CONTAINER = True
 
     async def setup(self, trace: vf.Trace, runtime: vf.Runtime) -> None:
@@ -226,6 +229,8 @@ class BugfixTasksetConfig(vf.TasksetConfig):
     seed_offset: int = 0
     split: Literal["train", "eval"] = "train"
     level: int = Field(1, ge=1, le=2)
+    loop_guard: bool = True
+    max_tool_output_chars: int | None = Field(None, ge=200)
 
 
 class BugfixTaskset(vf.Taskset[BugfixTask, BugfixTasksetConfig]):
@@ -282,6 +287,8 @@ class BugfixTaskset(vf.Taskset[BugfixTask, BugfixTasksetConfig]):
                 protected_hashes=instance.protected_hashes,
                 hidden_cases=instance.hidden_cases,
                 reference_source=instance.reference_source,
+                loop_guard=self.config.loop_guard,
+                max_tool_output_chars=self.config.max_tool_output_chars,
                 image="python:3.11-slim",
                 workdir=REPO_ROOT,
                 network=vf.NetworkPolicyConfig(allow=[]),

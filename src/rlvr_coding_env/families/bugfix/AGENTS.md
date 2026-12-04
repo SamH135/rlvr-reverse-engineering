@@ -3,7 +3,7 @@
 Agent fixes planted bugs in `lib.py`. L1: one buggy function, failing visible test. L2: two functions from different templates, visible tests pass, hidden tests catch both.
 
 ## Differs from common (don't assume shared behavior)
-- Own `runner.py` and own grading in `taskset.py::_compute_grading`; does NOT use `common/`.
+- Own `runner.py` and own grading in `taskset.py::_compute_grading`; grading does NOT use `common/`. Rollout guards come from `common/guards.py`.
 - Scope is an EXACT file set (`protected` paths + `lib.py`); extra files score 0. `__pycache__`/`.pytest_cache` ignored. No cleanup step, no audit hook. Runner path hardcoded `/app/repo/lib.py`.
 - Compares `json.dumps(sort_keys=True)`; `1.0` vs `1` still differ. Also runs `tests/test_visible.py` -> `visible_pass` (metric only).
 

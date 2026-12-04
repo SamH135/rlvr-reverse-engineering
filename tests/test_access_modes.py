@@ -2,6 +2,7 @@
 
 import asyncio
 import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,6 +24,24 @@ TASKSETS = {
     "formats": (FormatsTaskset, FormatsTasksetConfig),
 }
 BLACKBOX_FAMILIES = ("decompile", "formats")
+
+
+def _docker_available() -> bool:
+    if shutil.which("docker") is None:
+        return False
+    try:
+        return (
+            subprocess.run(
+                ["docker", "info"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                check=False,
+            ).returncode
+            == 0
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 class RecordingRuntime:
@@ -128,12 +147,10 @@ def test_prompt_states_fresh_sandbox_without_provided_binary(family, noun):
 
 
 @pytest.mark.docker
-@pytest.mark.skipif(shutil.which("docker") is None, reason="docker unavailable")
+@pytest.mark.skipif(not _docker_available(), reason="docker daemon unavailable")
 @pytest.mark.parametrize("family", BLACKBOX_FAMILIES)
 def test_blackbox_binary_is_execute_only_in_container(family):
     """As uid 1000: reading the hardened binary fails, executing it works."""
-    import subprocess
-
     repo = Path(__file__).resolve().parents[1]
     inner = (
         f"from rlvr_coding_env.families.{family}.generator import generate;"

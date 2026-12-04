@@ -10,6 +10,7 @@ from verifiers.v1.session import RolloutSession
 from verifiers.v1.trace import AgentInfo, TraceTask
 from verifiers.v1.utils.decorators import discover_decorated
 
+from rlvr_coding_env.families.bugfix.taskset import BugfixTaskset, BugfixTasksetConfig
 from rlvr_coding_env.families.common.guards import LOOP_NUDGE, _clip_text
 from rlvr_coding_env.families.decompile.taskset import (
     DecompileTaskset,
@@ -22,9 +23,10 @@ from rlvr_coding_env.families.formats.taskset import (
 from rlvr_coding_env.families.keygen.taskset import KeygenTaskset, KeygenTasksetConfig
 
 TASKSETS = [
-    (KeygenTaskset, KeygenTasksetConfig),
-    (DecompileTaskset, DecompileTasksetConfig),
-    (FormatsTaskset, FormatsTasksetConfig),
+    (KeygenTaskset, KeygenTasksetConfig, 0),
+    (DecompileTaskset, DecompileTasksetConfig, 0),
+    (FormatsTaskset, FormatsTasksetConfig, 0),
+    (BugfixTaskset, BugfixTasksetConfig, 1),
 ]
 
 
@@ -132,9 +134,11 @@ def test_repeated_tool_loop_thresholds():
     assert not _stopped(disabled, _messages(_same_calls(6)))
 
 
-@pytest.mark.parametrize(("taskset_type", "config_type"), TASKSETS)
-def test_taskset_guard_config_defaults_propagation_and_validation(taskset_type, config_type):
-    config = config_type(num_tasks=1, level=0)
+@pytest.mark.parametrize(("taskset_type", "config_type", "level"), TASKSETS)
+def test_taskset_guard_config_defaults_propagation_and_validation(
+    taskset_type, config_type, level
+):
+    config = config_type(num_tasks=1, level=level)
     assert config.loop_guard is True
     assert config.max_tool_output_chars is None
     task = taskset_type(config).load()[0]
@@ -142,7 +146,7 @@ def test_taskset_guard_config_defaults_propagation_and_validation(taskset_type, 
     assert task.data.max_tool_output_chars is None
 
     configured = taskset_type(
-        config_type(num_tasks=1, level=0, loop_guard=False, max_tool_output_chars=400)
+        config_type(num_tasks=1, level=level, loop_guard=False, max_tool_output_chars=400)
     ).load()[0]
     assert configured.data.loop_guard is False
     assert configured.data.max_tool_output_chars == 400
@@ -151,9 +155,11 @@ def test_taskset_guard_config_defaults_propagation_and_validation(taskset_type, 
         config_type(max_tool_output_chars=199)
 
 
-@pytest.mark.parametrize(("taskset_type", "config_type"), TASKSETS)
-def test_rollout_guard_hooks_are_discovered_on_all_families(taskset_type, config_type):
-    task = taskset_type(config_type(num_tasks=1, level=0)).load()[0]
+@pytest.mark.parametrize(("taskset_type", "config_type", "level"), TASKSETS)
+def test_rollout_guard_hooks_are_discovered_on_all_families(
+    taskset_type, config_type, level
+):
+    task = taskset_type(config_type(num_tasks=1, level=level)).load()[0]
     intercepts = discover_decorated(task, "intercept")
     stops = task.hooks("stop")
     assert [hook.__name__ for hook in intercepts] == ["guard_tool_output"]

@@ -1,6 +1,6 @@
 # families/common: shared grader for keygen, decompile, formats
 
-Not used by bugfix (own runner). Rationale: `docs/DESIGN.md` decisions 4, 6, 7, 8.
+Bugfix uses `guards.py` but has its own runner/grading. Rationale: `docs/DESIGN.md` decisions 4, 6, 7, 8.
 
 ## Contract
 - `runner.py` is copied verbatim into the sandbox at `/grader/runner.py` by each taskset's `stage_verifier`. Keep it stdlib-only and single-file.
