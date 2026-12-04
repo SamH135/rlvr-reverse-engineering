@@ -184,3 +184,7 @@ third-party closed-source software is in the reward loop.
   base 4B ran it in 0/5 episodes vs 3/5); generated instances unchanged; baselines
   before 0.3.5 used the 0.3.4 wording. An optional workflow system prompt
   (`baselines/prompt_c.txt`) is a separate, flagged arm, not part of the task.
+- `0.4` — recalibrated the L0/L1 difficulty cliff: keygen L1 uses 1 loop op,
+  a 1-step finalizer and omits unused `table[16]`; decompile L0 uses 1 fold stage
+  and a 1-step finalizer. All other levels are unchanged, so `keygen-l1` and
+  `decompile-l0` seeds from `0.3` are not directly comparable.

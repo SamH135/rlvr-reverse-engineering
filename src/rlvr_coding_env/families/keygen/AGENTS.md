@@ -3,7 +3,7 @@
 Deliverable `keygen.py`. Grading via `common/` (see `../common/AGENTS.md`).
 
 ## Levels
-L0 readable `check.py`. L1 `check.c` + `-O0` binary. L2 `-O0` binary only. L3 stripped `-O2`. L4 L3 + XOR-encoded constants. L5 8 ops as `noinline` functions via a pointer table. L6 ops as bytecode for an embedded VM (per-seed opcode permutation, XOR-encoded immediates).
+L0 readable `check.py`. L1 `check.c` + `-O0` binary, with 1 loop op and a 1-step finalizer. L2 `-O0` binary only. L3 stripped `-O2`. L4 L3 + XOR-encoded constants. L5 8 ops as `noinline` functions via a pointer table. L6 ops as bytecode for an embedded VM (per-seed opcode permutation, XOR-encoded immediates).
 
 ## Invariants
 - `generator.py` builds the Python `reference_source`, the C checker, example and hidden names from one `random.Random(seed)`. C and Python must agree for every name; change both together.

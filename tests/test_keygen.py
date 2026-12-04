@@ -119,6 +119,35 @@ def test_generation_is_deterministic_and_has_distinct_names(level: int):
             assert instance.protected_hashes == {}
 
 
+def test_level_one_is_single_op_with_single_step_finalizer():
+    operation_markers = (
+        "h = (((h <<",
+        "h = (h * 0x",
+        "h = (h ^ TABLE",
+        "h = (h + (c <<",
+    )
+    table_presence = set()
+    for seed in range(100):
+        instance = generate(seed, 1)
+        reference = instance.reference_source
+        c_source = instance.check_c_source
+        reference_lines = reference.splitlines()
+        c_lines = c_source.splitlines()
+        assert sum(marker in reference for marker in operation_markers) == 1
+        assert sum(
+            line.startswith("    h ^= h >> ") for line in reference_lines
+        ) == 1
+        assert not any(
+            line.startswith("    h = (h * 0x") for line in reference_lines
+        )
+        assert sum(line.startswith("    h ^= h >> ") for line in c_lines) == 1
+        assert not any(line.startswith("    h *= (") for line in c_lines)
+        has_table = "TABLE =" in reference
+        table_presence.add(has_table)
+        assert ("static const uint32_t table[16]" in c_source) == has_table
+    assert table_presence == {False, True}
+
+
 @pytest.mark.skipif(shutil.which("gcc") is None, reason="host gcc is unavailable")
 @pytest.mark.parametrize("level", range(7))
 def test_reference_matches_compiled_checker_and_level_zero_python(tmp_path, level: int):

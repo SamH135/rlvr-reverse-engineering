@@ -7,7 +7,7 @@ import random
 from dataclasses import dataclass
 
 MASK = 0xFFFFFFFF
-STAGES_PER_LEVEL = {0: 2, 1: 2, 2: 3, 3: 4, 4: 4, 5: 8, 6: 6, 7: 8, 8: 6}
+STAGES_PER_LEVEL = {0: 1, 1: 2, 2: 3, 3: 4, 4: 4, 5: 8, 6: 6, 7: 8, 8: 6}
 CRYPTO_HELPERS_PY = '''MASK = 0xFFFFFFFF
 
 
@@ -315,15 +315,15 @@ def _reference_source(
                     "    xs = transformed",
                 ]
             )
-    lines.extend(
-        [
-            f"    acc ^= acc >> {final_a}",
-            f"    acc = (acc * 0x{multiplier:08X}) & MASK",
-            f"    acc ^= acc >> {final_b}",
-            "    return acc & MASK",
-            "",
-        ]
-    )
+    final_lines = [f"    acc ^= acc >> {final_a}"]
+    if level != 0:
+        final_lines.extend(
+            [
+                f"    acc = (acc * 0x{multiplier:08X}) & MASK",
+                f"    acc ^= acc >> {final_b}",
+            ]
+        )
+    lines.extend([*final_lines, "    return acc & MASK", ""])
     source = "\n".join(lines)
     if level == 8:
         source = CRYPTO_HELPERS_PY + source
@@ -607,16 +607,31 @@ def _c_source(
         lines.extend(f'    tag = "{text}";' for text in decoy_tags)
 
     def final_code() -> list[str]:
-        return [
+        lines = [
             f"uint32_t final_a = {constant(final_a)};",
-            f"uint32_t final_b = {constant(final_b)};",
-            f"uint32_t final_multiplier = {constant(multiplier)};",
-            "acc ^= acc >> final_a;",
-            "acc *= final_multiplier;",
-            "acc ^= acc >> final_b;",
-            'printf("%" PRIu32 "\\n", acc);',
-            "return 0;",
         ]
+        if level != 0:
+            lines.extend(
+                [
+                    f"uint32_t final_b = {constant(final_b)};",
+                    f"uint32_t final_multiplier = {constant(multiplier)};",
+                ]
+            )
+        lines.append("acc ^= acc >> final_a;")
+        if level != 0:
+            lines.extend(
+                [
+                    "acc *= final_multiplier;",
+                    "acc ^= acc >> final_b;",
+                ]
+            )
+        lines.extend(
+            [
+                'printf("%" PRIu32 "\\n", acc);',
+                "return 0;",
+            ]
+        )
+        return lines
 
     if level < 3:
         for index, stage in enumerate(stages):
@@ -832,7 +847,7 @@ def generate(seed: int, level: int) -> DecompileInstance:
         path: hashlib.sha256(content.encode()).hexdigest()
         for path, content in files.items()
     }
-    raw_constants = [initial, multiplier]
+    raw_constants = [initial] if level == 0 else [initial, multiplier]
     raw_constants.extend(
         stage.value
         for stage in stages
