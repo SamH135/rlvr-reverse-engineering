@@ -1,0 +1,9 @@
+{
+  "name": "non_dict_output",
+  "operation": "non_dict_output",
+  "seeds": [
+    0,
+    1
+  ],
+  "expected_reward": 0.0
+}
