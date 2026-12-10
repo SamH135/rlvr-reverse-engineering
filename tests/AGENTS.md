@@ -3,6 +3,8 @@
 Flat layout: `conftest.py` (`FakeRuntime` factory for `common/grading.py`),
 `test_grading.py` (grader unit tests, no Docker), `test_rewards.py` (`solved`
 per family), `test_common_runner.py` (runner audit hook, return types, hex/JSON),
+`test_qc_gates.py` (host-side QC gates: alternate golds, lazy-policy boundaries,
+sitecustomize cleanup, staging disclosure, split hygiene),
 `test_determinism.py` + `test_golden.py` (generator determinism, seed-0 sha256
 goldens), `test_properties.py` (hypothesis), `test_smoke.py` (`slow`),
 `test_generator.py` (bugfix generator and runner), `test_keygen.py`,
