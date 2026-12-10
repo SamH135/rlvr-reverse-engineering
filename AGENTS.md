@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Seed-generated RLVR coding environment on Verifiers v1 (`verifiers.v1`). Four task
-families (bugfix, keygen, decompile, formats), levels L0-L4, binary reward. Agents
+Seed-generated RLVR coding environment on Verifiers v1 (`verifiers.v1`). Five task
+families (bugfix, keygen, decompile, formats, protocol), binary reward. Agents
 edit one deliverable; a fresh sandbox grades it against host-computed truth.
 Design rationale: `docs/DESIGN.md`. Threat model and attack results: `HACKS.md`.
 

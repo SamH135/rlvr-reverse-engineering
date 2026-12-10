@@ -64,7 +64,7 @@ def test_task_data_json_round_trip_preserves_binary_files():
     assert decoded.files == instance.files
 
 
-@pytest.mark.parametrize("level", range(5))
+@pytest.mark.parametrize("level", range(6))
 def test_generation_is_deterministic_and_hidden_files_match_the_reference(level: int):
     for seed in range(20):
         instance = generate(seed, level)
@@ -105,7 +105,7 @@ def test_generation_is_deterministic_and_hidden_files_match_the_reference(level:
     shutil.which("gcc") is None or shutil.which("strip") is None,
     reason="host gcc or strip is unavailable",
 )
-@pytest.mark.parametrize("level", range(5))
+@pytest.mark.parametrize("level", range(6))
 def test_reference_and_compiled_reader_match_on_200_files_per_seed(
     tmp_path, level: int
 ):
@@ -136,13 +136,48 @@ def test_reference_and_compiled_reader_match_on_200_files_per_seed(
                 assert result.stdout == canonical_json(expected) + "\n"
 
 
+def test_level_five_tagged_union_samples_hidden_files_and_negatives():
+    for seed in range(20):
+        instance = generate(seed, 5)
+        spec = instance.format_spec
+        tag_a = spec["tag_a"]
+        tag_b = spec["tag_b"]
+        alt_fields = spec["alt_record_fields"]
+        assert tag_a != tag_b
+        assert 2 <= len(alt_fields) <= 4
+        assert alt_fields[0]["kind"] == "str"
+        assert alt_fields[1]["kind"] == "varint"
+
+        parser = _reference(instance.reference_source)
+
+        def tags_in(data, parser=parser):
+            parsed = parser(data)
+            assert parsed is not None
+            assert all("tag" in record for record in parsed["records"])
+            return {record["tag"] for record in parsed["records"]}
+
+        both_tags = {tag_a, tag_b}
+        assert tags_in(instance.files["samples/a.bin"]) == both_tags
+        assert tags_in(instance.files["samples/b.bin"]) == both_tags
+        hidden_tags = set()
+        for data in instance.hidden_files[: instance.valid_count]:
+            hidden_tags |= tags_in(data)
+        assert hidden_tags == both_tags
+
+        # The final two L5 negatives are re-framed with valid checksums/XOR but
+        # carry an unknown tag and a mismatched record length respectively.
+        assert parser(instance.hidden_files[-2]) is None
+        assert parser(instance.hidden_files[-1]) is None
+
+
 @pytest.mark.skipif(
     shutil.which("gcc") is None or shutil.which("strip") is None,
     reason="host gcc or strip is unavailable",
 )
-def test_level_four_reader_does_not_contain_raw_format_constants(tmp_path):
-    instance = generate(0, 4)
-    binary = tmp_path / "reader-4"
+@pytest.mark.parametrize("level", (4, 5))
+def test_high_level_reader_does_not_contain_raw_format_constants(tmp_path, level):
+    instance = generate(0, level)
+    binary = tmp_path / f"reader-{level}"
     _compile(instance, binary)
     program = binary.read_bytes()
     assert all(

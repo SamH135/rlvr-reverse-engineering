@@ -231,7 +231,7 @@ class FormatsTasksetConfig(vf.TasksetConfig):
     num_tasks: int = Field(20, ge=1)
     seed_offset: int = 0
     split: Literal["train", "eval"] = "train"
-    level: int = Field(0, ge=0, le=4)
+    level: int = Field(0, ge=0, le=5)
     access: Literal["default", "blackbox", "static"] = "default"
     loop_guard: bool = True
     max_tool_output_chars: int | None = Field(None, ge=200)

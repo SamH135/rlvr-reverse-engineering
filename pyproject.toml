@@ -20,6 +20,7 @@ packages = [
     "src/keygen",
     "src/decompile",
     "src/formats",
+    "src/protocol",
 ]
 
 [tool.uv.sources]

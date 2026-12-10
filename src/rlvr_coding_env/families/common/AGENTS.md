@@ -1,4 +1,4 @@
-# families/common: shared grader for keygen, decompile, formats
+# families/common: shared grader for keygen, decompile, formats, protocol
 
 Bugfix uses `guards.py` but has its own runner/grading. Rationale: `docs/DESIGN.md` decisions 4, 6, 7, 8.
 
