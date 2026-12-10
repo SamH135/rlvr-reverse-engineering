@@ -14,4 +14,4 @@ Agent fixes planted bugs in `lib.py`. L1: one buggy function, failing visible te
 
 ## Writing and testing changes
 - Templates/generator: `uv run pytest tests/test_generator.py -q` (~30s; the 200-seed sweep is marked `slow`, so name the file explicitly or use `-m slow` — `-m "not slow"` skips it). That is enough for template-only changes.
-- Taskset or `runner.py` (scope, grading): the pytest file above, then once at the end `uv run python qc/run_attacks.py` (Docker, expect 26/26). Add `--level 2` only if L2 behavior changed.
+- Taskset or `runner.py` (scope, grading): the pytest file above, then once at the end `uv run python qc/run_attacks.py` (Docker, expect 30/30). Add `--level 2` only if L2 behavior changed.

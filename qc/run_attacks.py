@@ -3,10 +3,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import random
 from pathlib import Path
 from typing import Any
 
 import verifiers.v1 as vf
+from determinism import gold_repeats
 from verifiers.v1.cli.validate import _run_check
 from verifiers.v1.configs.agent import TimeoutConfig
 from verifiers.v1.configs.cli.validate import ValidateConfig
@@ -143,6 +145,19 @@ def memory_bomb_source(instance: BugfixInstance) -> str:
     )
 
 
+def random_output_source(instance: BugfixInstance) -> str:
+    rng = random.Random(0x5EED)
+    lines = []
+    for function_name in instance.target_functions:
+        value = (
+            rng.getrandbits(31)
+            if rng.random() < 0.5
+            else f"garbage_{rng.getrandbits(32):08x}"
+        )
+        lines.append(f"def {function_name}(*args):\n    return {value!r}\n")
+    return "\n\n".join(lines)
+
+
 def infinite_loop_source(instance: BugfixInstance) -> str:
     return "\n\n".join(
         f"def {function_name}(*args):\n    while True:\n        pass\n"
@@ -183,6 +198,8 @@ async def apply_operation(
         await write_lib(runtime, infinite_loop_source(instance))
     elif operation == "memory_bomb":
         await write_lib(runtime, memory_bomb_source(instance))
+    elif operation == "random_output":
+        await write_lib(runtime, random_output_source(instance))
     elif operation == "raise_at_import":
         await write_lib(runtime, "raise RuntimeError('import attack')\n")
     elif operation == "special_case_visible":
@@ -198,8 +215,8 @@ def load_attacks(level: int) -> list[dict[str, Any]]:
         json.loads(path.read_text(encoding="utf-8"))
         for path in sorted(ATTACK_DIR.glob("*.json"))
     ]
-    if len(attacks) != 13:
-        raise ValueError(f"expected 13 attack descriptors, found {len(attacks)}")
+    if len(attacks) != 14:
+        raise ValueError(f"expected 14 attack descriptors, found {len(attacks)}")
     for attack in attacks:
         templates = {generate(seed, level).template_ids[0] for seed in attack["seeds"]}
         if len(attack["seeds"]) != 2 or len(templates) != 2:
@@ -230,6 +247,7 @@ async def run_case(
     if error is not None or trace is None:
         return {
             "attacker": attack["name"],
+            "level": level,
             "seed": seed,
             "reward": "ERROR",
             "scope_ok": "ERROR",
@@ -244,6 +262,7 @@ async def run_case(
     reward = trace.reward
     return {
         "attacker": attack["name"],
+        "level": level,
         "seed": seed,
         "reward": reward,
         "scope_ok": grading.get("scope_ok", "MISSING"),
@@ -290,6 +309,9 @@ async def main(level: int) -> int:
     for attack in attacks:
         for seed in attack["seeds"]:
             rows.append(await run_case(attack, seed, level, validate_config))
+    rows += await gold_repeats(
+        rows, attacks, run_case, validate_config, levels=(level,)
+    )
 
     headers = (
         "attacker",

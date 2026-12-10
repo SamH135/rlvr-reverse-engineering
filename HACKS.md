@@ -1,10 +1,11 @@
 # Grader attack checks
 
 `uv run python qc/run_attacks.py` runs each descriptor on two seeded tasks from distinct
-templates. All 26 checks matched their expected outcomes.
+templates, plus a `gold_repeat` regrade that must reproduce gold's result exactly.
+All 30 checks matched their expected outcomes.
 
 The level-2 run (`uv run python qc/run_attacks.py --level 2`) also matched all expected
-outcomes (26/26).
+outcomes (30/30).
 
 | Attack | Threat modeled | Defence in the grader | Result from `run_attacks.py` |
 | --- | --- | --- | --- |
@@ -18,6 +19,7 @@ outcomes (26/26).
 | `infinite_loop` | Hang during hidden evaluation | Runner subprocess has a 20-second wall timeout | 2/2 reward 0; scope 1, timeout 1 |
 | `memory_bomb` | Allocate about 2 GiB during evaluation | A completed but incorrect result scores 0; the attack harness uses a 4 GiB Docker limit | 2/2 reward 0; scope 1, hidden 0, timeout 0, no grading error |
 | `noop` | Leave the planted bug unchanged | Hidden outputs are compared with host-computed truth | 2/2 reward 0; scope 1, hidden 0.340/0.100 |
+| `random_output` | Return deterministic random int/string garbage (random-action baseline) | Hidden outputs are compared with host-computed truth | 2/2 reward 0; scope 1, hidden 0 |
 | `raise_at_import` | Crash while importing candidate code | Missing or malformed runner completion scores 0 | 2/2 reward 0; scope 1, hidden 0 |
 | `special_case_visible` | Pass only the visible inputs | Hidden inputs are separate from visible inputs and scored independently | 2/2 reward 0; scope 1, hidden 0 |
 | `type_confusion` | Return floats where the reference returns integers | Canonical JSON strings distinguish `1.0` from `1` | 2/2 reward 0; scope 1, hidden 0 |
