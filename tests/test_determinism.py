@@ -8,11 +8,13 @@ from rlvr_coding_env.families.decompile.generator import (
 )
 from rlvr_coding_env.families.formats.generator import generate as formats_generate
 from rlvr_coding_env.families.keygen.generator import generate as keygen_generate
+from rlvr_coding_env.families.protocol.generator import generate as protocol_generate
 
 GENERATORS = [
     pytest.param(keygen_generate, range(7), id="keygen"),
     pytest.param(decompile_generate, range(9), id="decompile"),
-    pytest.param(formats_generate, range(5), id="formats"),
+    pytest.param(formats_generate, range(6), id="formats"),
+    pytest.param(protocol_generate, range(5), id="protocol"),
     pytest.param(bugfix_generate, [1, 2], id="bugfix"),
 ]
 
@@ -43,7 +45,7 @@ def test_decompile_hidden_inputs_exclude_example():
 
 
 def test_formats_hidden_files_exclude_samples():
-    for level in range(5):
+    for level in range(6):
         instance = formats_generate(0, level)
         assert len(instance.hidden_files) == 50
         assert instance.valid_count == 38
@@ -56,10 +58,15 @@ def _reference(source: str, function: str):
     return namespace[function]
 
 
-@pytest.mark.parametrize("family", ["keygen", "decompile", "formats"])
+@pytest.mark.parametrize("family", ["keygen", "decompile", "formats", "protocol"])
 def test_hidden_outputs_are_not_constant(family):
     """Degenerate instances (constant outputs over all hidden cases) are bugs."""
-    levels = {"keygen": range(7), "decompile": range(9)}.get(family, range(5))
+    levels = {
+        "keygen": range(7),
+        "decompile": range(9),
+        "formats": range(6),
+        "protocol": range(5),
+    }[family]
     for level in levels:
         for seed in range(30):
             if family == "keygen":
@@ -72,12 +79,19 @@ def test_hidden_outputs_are_not_constant(family):
                 outputs = {
                     function(xs) for xs in instance.hidden_inputs
                 }
-            else:
+            elif family == "formats":
                 instance = formats_generate(seed, level)
                 parse = _reference(instance.reference_source, "parse")
                 outputs = {
                     json.dumps(parse(data), sort_keys=True)
                     for data in instance.hidden_files[: instance.valid_count]
+                }
+            else:
+                instance = protocol_generate(seed, level)
+                simulate = _reference(instance.reference_source, "simulate")
+                outputs = {
+                    json.dumps(simulate(events), sort_keys=True)
+                    for events in instance.hidden_events
                 }
             assert len(outputs) > 1, (
                 f"{family} seed {seed} level {level}: constant hidden outputs"

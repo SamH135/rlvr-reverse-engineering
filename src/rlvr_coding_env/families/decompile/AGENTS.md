@@ -9,13 +9,13 @@ L0 C source + `-O0` binary, with 1 fold stage and a 1-step finalizer. L1 `-O0` b
 - Python reference and C program come from one seed and must agree on all hidden inputs.
 - L8 crypto stage semantics are defined by `CRYPTO_HELPERS_PY` (prepended to the L8 `reference_source` only); the C emission must match it exactly.
 - `generate` re-rolls the stage list until `f` varies over hidden inputs (only "fold" stages mix xs into acc); healthy seeds keep identical output.
-- `c_constant_expression` and `emit_c_dispatcher` are imported by `formats/generator.py`; changing their output affects formats L3/L4.
+- `c_constant_expression` and `emit_c_dispatcher` are imported by `formats/generator.py`; changing their output affects formats L3-L5.
 - The provided executable is runnable by the agent (black-box oracle). Grading deletes it and the audit hook blocks running it.
 - Cases are `[example, *hidden_inputs]`.
 
 ## Writing and testing changes
 - Generator/reference: `uv run pytest tests/test_decompile.py -q`, then once at the end `vf-validate decompile` at a level you touched.
 - Taskset staging: add `uv run python qc/run_decompile_attacks.py` (Docker, expect 68/68).
-- Touched the shared emitters: also `uv run pytest tests/test_formats.py -q` and `vf-validate formats` at L3 or L4. The formats attack suite only if you changed C emission semantics.
+- Touched the shared emitters: also `uv run pytest tests/test_formats.py -q` and `vf-validate formats` at L3, L4 or L5. The formats attack suite only if you changed C emission semantics.
 - The deliverable stub solution.py is pre-created by setup(), is agent-editable and is NOT covered by protected hashes or expected files.
 - Optional access mode: `access='blackbox'` (level >= 2) makes the binary execute-only (root-owned 0111, static-linked, agent runs as 'agent'); not covered by protected hashes.

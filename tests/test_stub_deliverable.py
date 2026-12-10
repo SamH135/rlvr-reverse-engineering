@@ -15,11 +15,16 @@ from rlvr_coding_env.families.formats.taskset import (
     FormatsTasksetConfig,
 )
 from rlvr_coding_env.families.keygen.taskset import KeygenTaskset, KeygenTasksetConfig
+from rlvr_coding_env.families.protocol.taskset import (
+    ProtocolTaskset,
+    ProtocolTasksetConfig,
+)
 
 TASKSETS = {
     "keygen": (KeygenTaskset, KeygenTasksetConfig, "keygen.py", "keygen"),
     "decompile": (DecompileTaskset, DecompileTasksetConfig, "solution.py", "f"),
     "formats": (FormatsTaskset, FormatsTasksetConfig, "parser.py", "parse"),
+    "protocol": (ProtocolTaskset, ProtocolTasksetConfig, "protocol.py", "simulate"),
 }
 
 

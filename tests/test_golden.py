@@ -11,6 +11,7 @@ from rlvr_coding_env.families.decompile.generator import (
 )
 from rlvr_coding_env.families.formats.generator import generate as formats_generate
 from rlvr_coding_env.families.keygen.generator import generate as keygen_generate
+from rlvr_coding_env.families.protocol.generator import generate as protocol_generate
 
 GOLDEN_PATH = Path(__file__).parent / "golden" / "instances.json"
 
@@ -47,6 +48,17 @@ FIELDS = {
         "hidden_files",
         "valid_count",
     ),
+    "protocol": (
+        "files",
+        "expected_files",
+        "protected_hashes",
+        "c_source",
+        "reference_source",
+        "example_events",
+        "example_output",
+        "hidden_events",
+        "raw_constants",
+    ),
     "bugfix": (
         "files",
         "protected_hashes",
@@ -59,7 +71,8 @@ FIELDS = {
 GENERATORS = {
     "keygen": (keygen_generate, [0, 1, 4, 5, 6]),
     "decompile": (decompile_generate, [0, 4, 5, 6, 7, 8]),
-    "formats": (formats_generate, [0, 4]),
+    "formats": (formats_generate, [0, 4, 5]),
+    "protocol": (protocol_generate, [0, 4]),
     "bugfix": (bugfix_generate, [1, 2]),
 }
 

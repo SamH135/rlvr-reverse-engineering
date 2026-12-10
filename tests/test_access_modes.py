@@ -17,13 +17,18 @@ from rlvr_coding_env.families.formats.taskset import (
     FormatsTasksetConfig,
 )
 from rlvr_coding_env.families.keygen.taskset import KeygenTaskset, KeygenTasksetConfig
+from rlvr_coding_env.families.protocol.taskset import (
+    ProtocolTaskset,
+    ProtocolTasksetConfig,
+)
 
 TASKSETS = {
     "keygen": (KeygenTaskset, KeygenTasksetConfig),
     "decompile": (DecompileTaskset, DecompileTasksetConfig),
     "formats": (FormatsTaskset, FormatsTasksetConfig),
+    "protocol": (ProtocolTaskset, ProtocolTasksetConfig),
 }
-BLACKBOX_FAMILIES = ("decompile", "formats")
+BLACKBOX_FAMILIES = ("decompile", "formats", "protocol")
 
 
 def _docker_available() -> bool:
@@ -102,7 +107,10 @@ def test_blackbox_setup_and_task_data(family):
     assert "chown -R agent:agent" in harden[2]
     # the stub must be written BEFORE the recursive chown so it ends agent-owned
     stub_write = next(
-        i for i, e in enumerate(runtime.events) if e[0] == "write" and "solution.py" in str(e[1]) or e[0] == "write" and "parser.py" in str(e[1])
+        i
+        for i, e in enumerate(runtime.events)
+        if e[0] == "write"
+        and any(name in str(e[1]) for name in ("solution.py", "parser.py", "protocol.py"))
     )
     harden_run = max(i for i, e in enumerate(runtime.events) if e[0] == "run")
     assert stub_write < harden_run
@@ -135,7 +143,12 @@ def test_default_setup_unchanged():
 
 @pytest.mark.parametrize(
     "family,noun",
-    [("decompile", "program"), ("formats", "reader"), ("keygen", "checker")],
+    [
+        ("decompile", "program"),
+        ("formats", "reader"),
+        ("keygen", "checker"),
+        ("protocol", "program"),
+    ],
 )
 def test_prompt_states_fresh_sandbox_without_provided_binary(family, noun):
     task = _taskset(family, level=2).load()[0]

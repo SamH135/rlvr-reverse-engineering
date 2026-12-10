@@ -14,12 +14,17 @@ from rlvr_coding_env.families.formats.taskset import (
     FormatsTasksetConfig,
 )
 from rlvr_coding_env.families.keygen.taskset import KeygenTaskset, KeygenTasksetConfig
+from rlvr_coding_env.families.protocol.taskset import (
+    ProtocolTaskset,
+    ProtocolTasksetConfig,
+)
 
 TASKSETS = [
     (BugfixTaskset, BugfixTasksetConfig, 1, "bugfix"),
     (KeygenTaskset, KeygenTasksetConfig, 0, "keygen-l0"),
     (DecompileTaskset, DecompileTasksetConfig, 0, "decompile-l0"),
     (FormatsTaskset, FormatsTasksetConfig, 0, "formats-l0"),
+    (ProtocolTaskset, ProtocolTasksetConfig, 0, "protocol-l0"),
 ]
 
 

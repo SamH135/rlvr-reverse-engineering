@@ -109,7 +109,7 @@ def _checksum(data: bytes, kind: str, modulus: int) -> int:
     return (second << 16) | first
 
 
-def _reference_source(spec: dict[str, object]) -> str:
+def _reference_source_base(spec: dict[str, object]) -> str:
     return f"""SPEC = {spec!r}
 MASK = 0xFFFFFFFF
 
@@ -221,19 +221,66 @@ def parse(data: bytes):
 """
 
 
-def _c_read_field(field: Field, target: str, *, constant) -> list[str]:
+def _reference_source(spec: dict[str, object]) -> str:
+    source = _reference_source_base(spec)
+    if spec["level"] != 5:
+        return source
+    legacy_records = """        for _ in range(count):
+            record = {}
+            for field in SPEC[\"record_fields\"]:
+                if field[\"optional\"] and not flag_is_set:
+                    continue
+                value, offset = _read(data, offset, end, field)
+                record[field[\"name\"]] = value
+            records.append(record)
+"""
+    tagged_records = """        for _ in range(count):
+            if offset + 2 > end:
+                raise ValueError
+            tag = data[offset]
+            record_length = data[offset + 1]
+            offset += 2
+            record_end = offset + record_length
+            if record_end > end:
+                raise ValueError
+            if tag == SPEC[\"tag_a\"]:
+                fields = SPEC[\"record_fields\"]
+            elif tag == SPEC[\"tag_b\"]:
+                fields = SPEC[\"alt_record_fields\"]
+            else:
+                raise ValueError
+            record = {\"tag\": tag}
+            for field in fields:
+                if field[\"optional\"] and not flag_is_set:
+                    continue
+                value, offset = _read(data, offset, record_end, field)
+                record[field[\"name\"]] = value
+            if offset != record_end:
+                raise ValueError
+            records.append(record)
+"""
+    if legacy_records not in source:
+        raise RuntimeError("could not install the tagged-record reference parser")
+    return source.replace("if level == 4:", "if level >= 4:", 1).replace(
+        legacy_records, tagged_records, 1
+    )
+
+
+def _c_read_field(
+    field: Field, target: str, *, constant, end: str = "payload_end"
+) -> list[str]:
     if field.kind == "str":
         return [
-            f"if (!read_string(data, payload_end, &offset, &{target})) return invalid();"
+            f"if (!read_string(data, {end}, &offset, &{target})) return invalid();"
         ]
     if field.kind == "varint":
         return [
-            f"if (!read_varint(data, payload_end, &offset, &{target}.number)) return invalid();"
+            f"if (!read_varint(data, {end}, &offset, &{target}.number)) return invalid();"
         ]
     big_endian = int(field.endian == "big")
     return [
         (
-            f"if (!read_number(data, payload_end, &offset, {constant(_int_width(field.kind))}, "
+            f"if (!read_number(data, {end}, &offset, {constant(_int_width(field.kind))}, "
             f"{constant(big_endian)}, &{target}.number)) return invalid();"
         )
     ]
@@ -256,8 +303,11 @@ def _c_reader_source(
     rolling_a: int,
     rolling_c: int,
     decode_key: int,
+    tag_a: int = 0,
+    tag_b: int = 0,
+    alt_record_fields: list[Field] | None = None,
 ) -> str:
-    encoded = level == 4
+    encoded = level >= 4
 
     def constant(value: int) -> str:
         return c_constant_expression(value, decode_key if encoded else None)
@@ -369,6 +419,8 @@ def _c_reader_source(
                 "    return (second << 16) | first;",
             ],
         }[checksum_kind]
+        if level == 5:
+            checksum_code = ["    (void)modulus;", *checksum_code]
         lines.extend(
             [
                 "static uint32_t checksum_data(const unsigned char *data, size_t length,",
@@ -441,6 +493,17 @@ def _c_reader_source(
             f"    if (data[4] != {constant(version)}) return invalid();",
         ]
     )
+    if level == 5:
+        if alt_record_fields is None:
+            raise ValueError("formats L5 requires alternate record fields")
+        lines.extend(
+            [
+                "    uint32_t record_tag[8] = {0};",
+                "    Value alt_record_values[8]["
+                + str(len(alt_record_fields))
+                + "] = {{{0}}};",
+            ]
+        )
     if level >= 2:
         lines.extend(
             [
@@ -470,7 +533,7 @@ def _c_reader_source(
             )
         )
     header_block.append("record_start = offset;")
-    if level == 4:
+    if level >= 4:
         header_block.extend(
             [
                 f"uint32_t rolling_key = {constant(rolling_key)};",
@@ -483,21 +546,79 @@ def _c_reader_source(
             ]
         )
     records_block = ["for (size_t row = 0; row < record_count; row++) {"]
-    for index, field in enumerate(record_fields):
-        if field.optional:
-            records_block.append(
-                f"    if (!(header_values[{flags_index}].number & "
-                f"{constant(optional_mask)})) continue;"
-            )
+    if level == 5:
+        alt_fields = alt_record_fields or []
         records_block.extend(
-            "    " + line
-            for line in _c_read_field(
-                field,
-                f"record_values[row][{index}]",
-                constant=constant,
-            )
+            [
+                "    if (offset > payload_end || payload_end - offset < 2u) return invalid();",
+                "    uint32_t tag = data[offset++];",
+                "    record_tag[row] = tag;",
+                "    uint32_t record_length = data[offset++];",
+                "    if (record_length > payload_end - offset) return invalid();",
+                "    size_t record_end = offset + (size_t)record_length;",
+                f"    if (tag == {constant(tag_a)}) {{",
+            ]
         )
-        records_block.append(f"    record_present[row][{index}] = 1;")
+
+        def append_tagged_fields(
+            fields: list[Field], array_name: str, *, track_present: bool
+        ) -> None:
+            for index, field in enumerate(fields):
+                target = f"{array_name}[row][{index}]"
+                parse_lines = _c_read_field(
+                    field,
+                    target,
+                    constant=constant,
+                    end="record_end",
+                )
+                indent = "        "
+                if field.optional:
+                    records_block.append(
+                        indent
+                        + f"if (header_values[{flags_index}].number & "
+                        + f"{constant(optional_mask)}) {{"
+                    )
+                    records_block.extend(indent + "    " + line for line in parse_lines)
+                    if track_present:
+                        records_block.append(
+                            indent
+                            + f"    record_present[row][{index}] = 1;"
+                        )
+                    records_block.append(indent + "}")
+                else:
+                    records_block.extend(indent + line for line in parse_lines)
+                    if track_present:
+                        records_block.append(
+                            indent + f"record_present[row][{index}] = 1;"
+                        )
+
+        append_tagged_fields(record_fields, "record_values", track_present=True)
+        records_block.append(f"    }} else if (tag == {constant(tag_b)}) {{")
+        append_tagged_fields(alt_fields, "alt_record_values", track_present=False)
+        records_block.extend(
+            [
+                "    } else {",
+                "        return invalid();",
+                "    }",
+                "    if (offset != record_end) return invalid();",
+            ]
+        )
+    else:
+        for index, field in enumerate(record_fields):
+            if field.optional:
+                records_block.append(
+                    f"    if (!(header_values[{flags_index}].number & "
+                    f"{constant(optional_mask)})) continue;"
+                )
+            records_block.extend(
+                "    " + line
+                for line in _c_read_field(
+                    field,
+                    f"record_values[row][{index}]",
+                    constant=constant,
+                )
+            )
+            records_block.append(f"    record_present[row][{index}] = 1;")
     records_block.append("}")
     records_block.append("if (offset != payload_end) return invalid();")
 
@@ -525,23 +646,76 @@ def _c_reader_source(
             "    int comma = 0;",
         ]
     )
-    for index in sorted(
-        range(len(record_fields)), key=lambda item: record_fields[item].name
-    ):
-        field = record_fields[index]
-        output_block.extend(
-            [
-                f"    if (record_present[row][{index}]) {{",
-                "        if (comma) putchar(',');",
-                f"        printf({json.dumps(chr(34) + field.name + chr(34) + ':')});",
-                (
-                    f"        print_value(&record_values[row][{index}], "
-                    f"{int(field.kind == 'str')});"
-                ),
-                "        comma = 1;",
-                "    }",
-            ]
+    if level == 5:
+        alt_fields = alt_record_fields or []
+
+        def append_variant_output(
+            fields: list[Field], array_name: str, tag_constant: str, *, first: bool
+        ) -> None:
+            branch = "if" if first else "else if"
+            output_block.append(
+                f"    {branch} (record_tag[row] == {tag_constant}) {{"
+            )
+            entries = sorted(
+                [("tag", -1, None)]
+                + [(field.name, index, field) for index, field in enumerate(fields)],
+                key=lambda item: item[0],
+            )
+            for name, index, field in entries:
+                uses_present = array_name == "record_values" and field is not None
+                indent = "        "
+                if uses_present:
+                    output_block.append(
+                        indent + f"if (record_present[row][{index}]) {{"
+                    )
+                    indent += "    "
+                output_block.extend(
+                    [
+                        indent + "if (comma) putchar(',');",
+                        indent
+                        + f"printf({json.dumps(chr(34) + name + chr(34) + ':')});",
+                    ]
+                )
+                if field is None:
+                    output_block.append(
+                        indent + 'printf("%" PRIu32, record_tag[row]);'
+                    )
+                else:
+                    output_block.append(
+                        indent
+                        + f"print_value(&{array_name}[row][{index}], "
+                        + f"{int(field.kind == 'str')});"
+                    )
+                output_block.append(indent + "comma = 1;")
+                if uses_present:
+                    output_block.append("        }")
+
+        append_variant_output(
+            record_fields, "record_values", constant(tag_a), first=True
         )
+        output_block.append("    }")
+        append_variant_output(
+            alt_fields, "alt_record_values", constant(tag_b), first=False
+        )
+        output_block.append("    }")
+    else:
+        for index in sorted(
+            range(len(record_fields)), key=lambda item: record_fields[item].name
+        ):
+            field = record_fields[index]
+            output_block.extend(
+                [
+                    f"    if (record_present[row][{index}]) {{",
+                    "        if (comma) putchar(',');",
+                    f"        printf({json.dumps(chr(34) + field.name + chr(34) + ':')});",
+                    (
+                        f"        print_value(&record_values[row][{index}], "
+                        f"{int(field.kind == 'str')});"
+                    ),
+                    "        comma = 1;",
+                    "    }",
+                ]
+            )
     output_block.extend(
         [
             "    putchar('}');",
@@ -550,7 +724,7 @@ def _c_reader_source(
             "return 0;",
         ]
     )
-    if level == 4:
+    if level >= 4:
         lines.extend(
             emit_c_dispatcher(
                 seed,
@@ -597,7 +771,7 @@ def _finish_file(
     rolling_c: int,
 ) -> bytes:
     output = bytearray(plain)
-    if level == 4:
+    if level >= 4:
         key = rolling_key
         for index in range(record_start, len(output)):
             output[index] ^= key & 0xFF
@@ -627,6 +801,10 @@ def _make_valid_file(
     rolling_c: int,
     record_count: int | None = None,
     optional_enabled: bool | None = None,
+    tag_a: int = 0,
+    tag_b: int = 0,
+    alt_record_fields: list[Field] | None = None,
+    force_both_tags: bool = False,
 ) -> tuple[
     bytes, dict[str, object], bytes, int, dict[tuple[object, ...], tuple[int, int]]
 ]:
@@ -652,8 +830,42 @@ def _make_valid_file(
         header[field.name] = value
     record_start = len(plain)
     records: list[dict[str, int | str]] = []
+    if level == 5 and alt_record_fields is None:
+        raise ValueError("formats L5 requires alternate record fields")
     for row in range(record_count):
         record: dict[str, int | str] = {}
+        if level == 5:
+            if force_both_tags:
+                tag = tag_a if row % 2 == 0 else tag_b
+            else:
+                tag = rng.choice((tag_a, tag_b))
+            variant_fields = (
+                record_fields if tag == tag_a else alt_record_fields or []
+            )
+            encoded_fields = []
+            body = bytearray()
+            record["tag"] = tag
+            for field in variant_fields:
+                if field.optional and not (
+                    level >= 3 and int(header["flags"]) & optional_mask
+                ):
+                    continue
+                value = _random_value(rng, field.kind)
+                encoded = _encode_field(field, value)
+                body.extend(encoded)
+                encoded_fields.append((field, value, encoded))
+            if len(body) > 255:
+                raise RuntimeError("formats L5 record body exceeds one-byte length")
+            meta_start = len(plain)
+            plain.extend((tag, len(body)))
+            offsets[("record_meta", row)] = (meta_start, meta_start + 2)
+            for field, value, encoded in encoded_fields:
+                start = len(plain)
+                plain.extend(encoded)
+                offsets[("record", row, field.name)] = (start, len(plain))
+                record[field.name] = value
+            records.append(record)
+            continue
         for field in record_fields:
             if field.optional and not (
                 level >= 3 and int(header["flags"]) & optional_mask
@@ -743,7 +955,7 @@ def _reference_parse(source: str, data: bytes) -> object:
 
 
 def generate(seed: int, level: int) -> FormatsInstance:
-    if level not in range(5):
+    if level not in range(6):
         raise ValueError(f"unsupported formats level: {level}")
     rng = random.Random(seed ^ (level * 0x9E3779B9) ^ 0x243F6A88)
     magic = bytes(rng.getrandbits(8) for _ in range(4))
@@ -765,6 +977,21 @@ def generate(seed: int, level: int) -> FormatsInstance:
     decode_key = rng.getrandbits(32) | 1
     if decode_key == rolling_key:
         decode_key ^= 0xA5A5A5A5
+    tag_a = tag_b = 0
+    alt_record_fields: list[Field] = []
+    if level == 5:
+        tag_a, tag_b = rng.sample(range(16, 250), 2)
+        alt_names = rng.sample(FIELD_NAMES, rng.randint(2, 4))
+        alt_record_fields = []
+        for index, name in enumerate(alt_names):
+            kind = rng.choice(("u8", "u16", "u32", "str", "varint"))
+            if index == 0:
+                kind = "str"
+            elif index == 1:
+                kind = "varint"
+            alt_record_fields.append(
+                Field(name, kind, rng.choice(("little", "big")))
+            )
     spec: dict[str, object] = {
         "level": level,
         "magic": magic,
@@ -781,6 +1008,12 @@ def generate(seed: int, level: int) -> FormatsInstance:
         "rolling_a": rolling_a,
         "rolling_c": rolling_c,
     }
+    if level == 5:
+        spec["tag_a"] = tag_a
+        spec["tag_b"] = tag_b
+        spec["alt_record_fields"] = [
+            _field_to_dict(field) for field in alt_record_fields
+        ]
     c_source = _c_reader_source(
         level,
         seed,
@@ -798,6 +1031,9 @@ def generate(seed: int, level: int) -> FormatsInstance:
         rolling_a,
         rolling_c,
         decode_key,
+        tag_a,
+        tag_b,
+        alt_record_fields,
     )
     reference_source = _reference_source(spec)
 
@@ -805,6 +1041,7 @@ def generate(seed: int, level: int) -> FormatsInstance:
         file_rng: random.Random,
         count: int | None = None,
         optional_enabled: bool | None = None,
+        force_both_tags: bool = False,
     ):
         return _make_valid_file(
             file_rng,
@@ -823,11 +1060,19 @@ def generate(seed: int, level: int) -> FormatsInstance:
             rolling_c=rolling_c,
             record_count=count,
             optional_enabled=optional_enabled,
+            tag_a=tag_a,
+            tag_b=tag_b,
+            alt_record_fields=alt_record_fields,
+            force_both_tags=force_both_tags,
         )
 
     sample_rng = random.Random(seed ^ (level * 0xBB67AE85) ^ 0x3C6EF372)
-    sample_a = make_file(sample_rng, 2, True if level >= 3 else None)[0]
-    sample_b = make_file(sample_rng, 4, False if level >= 3 else None)[0]
+    sample_a = make_file(
+        sample_rng, 2, True if level >= 3 else None, force_both_tags=True
+    )[0]
+    sample_b = make_file(
+        sample_rng, 4, False if level >= 3 else None, force_both_tags=True
+    )[0]
     files: dict[str, bytes] = {
         "samples/a.bin": sample_a,
         "samples/b.bin": sample_b,
@@ -864,8 +1109,9 @@ def generate(seed: int, level: int) -> FormatsInstance:
         *,
         count: int = 2,
         optional_enabled: bool | None = None,
+        force_both_tags: bool = False,
     ):
-        return make_file(hidden_rng, count, optional_enabled)
+        return make_file(hidden_rng, count, optional_enabled, force_both_tags)
 
     mutation_bases = [fresh_base()[0] for _ in range(12)]
     mutation_ops = ["bad_magic", "wrong_version", "truncated", "trailing"] * 3
@@ -881,7 +1127,10 @@ def generate(seed: int, level: int) -> FormatsInstance:
         mutation_ops.extend(["bad_checksum"] * 2)
         mutation_ops.extend(["nonprintable"] * 2)
         mutation_ops.extend(["flipped_flag", "varint_overrun"])
-        mutation_ops.extend(["bad_magic", "wrong_version"])
+        if level == 5:
+            mutation_ops.extend(["bad_tag", "bad_record_length"])
+        else:
+            mutation_ops.extend(["bad_magic", "wrong_version"])
     for operation, base in zip(mutation_ops, mutation_bases, strict=True):
         candidate = base
         if operation == "bad_magic":
@@ -895,10 +1144,16 @@ def generate(seed: int, level: int) -> FormatsInstance:
         elif operation == "bad_checksum":
             candidate = base[:-1] + bytes([base[-1] ^ 1])
         elif operation == "nonprintable":
-            _, _, plain, record_start, offsets = fresh_base(
+            _completed, base_reference, plain, record_start, offsets = fresh_base(
                 count=1, optional_enabled=True
             )
-            field = next(field for field in record_fields if field.kind == "str")
+            variant_fields = record_fields
+            if level == 5:
+                row_tag = base_reference["records"][0]["tag"]
+                variant_fields = (
+                    record_fields if row_tag == tag_a else alt_record_fields
+                )
+            field = next(field for field in variant_fields if field.kind == "str")
             start, _ = offsets[("record", 0, field.name)]
             changed = bytearray(plain)
             changed[start + 1] = 0
@@ -914,7 +1169,7 @@ def generate(seed: int, level: int) -> FormatsInstance:
             )
         elif operation == "flipped_flag":
             _, _, plain, record_start, offsets = fresh_base(
-                count=1, optional_enabled=True
+                count=1, optional_enabled=True, force_both_tags=True
             )
             start, end = offsets[("header", "flags")]
             flags_field = header_fields[flags_index]
@@ -934,12 +1189,50 @@ def generate(seed: int, level: int) -> FormatsInstance:
                 rolling_c,
             )
         elif operation == "varint_overrun":
-            _, _, plain, record_start, offsets = fresh_base(count=1)
-            field = next(field for field in record_fields if field.kind == "varint")
+            _completed, base_reference, plain, record_start, offsets = fresh_base(count=1)
+            variant_fields = record_fields
+            if level == 5:
+                row_tag = base_reference["records"][0]["tag"]
+                variant_fields = (
+                    record_fields if row_tag == tag_a else alt_record_fields
+                )
+            field = next(field for field in variant_fields if field.kind == "varint")
             start, end = offsets[("record", 0, field.name)]
             changed = plain[:start] + (b"\x80" * 6) + plain[end:]
             candidate = _finish_file(
                 changed,
+                record_start,
+                level,
+                checksum_kind,
+                checksum_modulus,
+                rolling_key,
+                rolling_a,
+                rolling_c,
+            )
+        elif operation == "bad_tag":
+            _, _, plain, record_start, offsets = fresh_base(count=2)
+            meta_start, _ = offsets[("record_meta", 0)]
+            changed = bytearray(plain)
+            changed[meta_start] = next(
+                value for value in range(256) if value not in {tag_a, tag_b}
+            )
+            candidate = _finish_file(
+                bytes(changed),
+                record_start,
+                level,
+                checksum_kind,
+                checksum_modulus,
+                rolling_key,
+                rolling_a,
+                rolling_c,
+            )
+        elif operation == "bad_record_length":
+            _, _, plain, record_start, offsets = fresh_base(count=2)
+            meta_start, _ = offsets[("record_meta", 0)]
+            changed = bytearray(plain)
+            changed[meta_start + 1] ^= 1
+            candidate = _finish_file(
+                bytes(changed),
                 record_start,
                 level,
                 checksum_kind,
@@ -956,7 +1249,7 @@ def generate(seed: int, level: int) -> FormatsInstance:
     raw_constants = [int.from_bytes(magic, "little")]
     if level >= 2:
         raw_constants.append(checksum_modulus)
-    if level == 4:
+    if level >= 4:
         raw_constants.extend((rolling_key, rolling_a, rolling_c))
     return FormatsInstance(
         seed=seed,
@@ -979,6 +1272,9 @@ def generate_test_files(instance: FormatsInstance, count: int = 200) -> list[byt
     spec = instance.format_spec
     header_fields = [Field(**field) for field in spec["header_fields"]]
     record_fields = [Field(**field) for field in spec["record_fields"]]
+    alt_record_fields = [
+        Field(**field) for field in spec.get("alt_record_fields", [])
+    ]
     rng = random.Random(instance.seed ^ (instance.level * 0xD1B54A35) ^ 0x6C8E9CF5)
     files = []
     for index in range(count):
@@ -999,6 +1295,9 @@ def generate_test_files(instance: FormatsInstance, count: int = 200) -> list[byt
             rolling_c=spec["rolling_c"],
             record_count=rng.randint(0, 8),
             optional_enabled=bool(index & 1) if instance.level >= 3 else None,
+            tag_a=spec.get("tag_a", 0),
+            tag_b=spec.get("tag_b", 0),
+            alt_record_fields=alt_record_fields,
         )[0]
         if index & 1:
             mutation = index % 4

@@ -5,7 +5,7 @@ NOTE: work in progress - building more task families and expanding/improving the
 
 An on-demand, seed-generated RLVR task suite for coding agents. Its main track is
 defensive reverse engineering: implement Python behavior from generated key checkers,
-compiled programs, and binary formats, each with levels L0–L4. A Python bug-fixing
+compiled programs, and binary formats, each with a level ladder. A Python bug-fixing
 family provides a calibration and warm-up track. Tasks are execution-graded in
 isolated scoring sandboxes, with adversarial QC suites for grader attacks. Instances
 are generated from seeds rather than drawn from a fixed benchmark corpus, supporting
@@ -19,9 +19,10 @@ variation is intentionally modest and is not a guarantee against memorization.
 | **bugfix** | A generated Python module and visible tests | `lib.py` | L1: one buggy function and a visible failing test. L2: two buggy functions from different templates; visible tests pass, while hidden tests cover both. |
 | **keygen** | A generated license checker and one example name/serial | `keygen.py` | L0: readable Python checker. L1: C source and an `-O0` binary. L2: symbol-rich `-O0` binary only. L3: stripped `-O2` binary. L4: L3 plus XOR-encoded constants. L5: 8 per-op `noinline` functions behind a function-pointer table. L6: op sequence compiled to bytecode run by an embedded interpreter. |
 | **decompile** | A generated program that maps lists of uint32 values to a uint32 result, plus one example | `solution.py` | L0: C source and an `-O0` binary. L1: symbol-rich `-O0` binary only. L2: stripped `-O2` binary. L3: generated control-flow flattening. L4: L3 plus opaque predicates and XOR-encoded constants. L5: 8 stages as separate `noinline` functions called through a pointer table, keeping L4 protections. L6: stages compiled to bytecode run by an embedded interpreter with per-seed opcodes. L7: the L5 program plus 4 executed-but-inert decoy stages in a 12-entry pointer table and misleading strings. L8: L5-style pointer-table program with per-seed XTEA-style, CRC and RC4 stages. |
-| **formats** | A generated binary reader and two valid sample files | `parser.py` | L0: C source and an `-O0` reader with fixed-width little-endian fields. L1: symbol-rich `-O0` binary; adds per-field endianness and ASCII strings. L2: stripped `-O2` reader with a checksum. L3: adds ULEB128 and flag-gated optional fields. L4: rolling-XOR-obfuscated record payload plus flattened control flow and encoded constants. |
+| **formats** | A generated binary reader and two valid sample files | `parser.py` | L0: C source and an `-O0` reader with fixed-width little-endian fields. L1: symbol-rich `-O0` binary; adds per-field endianness and ASCII strings. L2: stripped `-O2` reader with a checksum. L3: adds ULEB128 and flag-gated optional fields. L4: rolling-XOR-obfuscated record payload plus flattened control flow and encoded constants. L5: tagged-union polymorphic TLV records with per-record length framing, keeping L4 protections. |
+| **protocol** | A generated stateful binary-protocol program and one example session | `protocol.py` | L0: C source and an `-O0` binary. L1: `-O0` binary only with guarded transitions. L2: stripped `-O2` plus rolling-key `key_mix` transitions. L3: XOR-encoded constants and opaque predicates. L4: fully XOR-encoded flat transition table, keeping L3 protections. |
 
-All three reverse-engineering families generate 50 hidden cases per task. Formats
+All four reverse-engineering families generate 50 hidden cases per task. Formats
 uses 38 valid and 12 invalid files. Bugfix generates 50 hidden cases per function.
 Decompile L7 additionally tests decoy tolerance: a third of the binary's `noinline`
 functions execute but are inert. L8 then tests semantic difficulty: stages whose
@@ -170,7 +171,7 @@ uv run vf-run bugfix -n 2 -r 1 -c 1 -m qwen3:1.7b \
 Each RE taskset takes `--taskset.access default|blackbox|static` (opt-in; default is
 byte-identical to before):
 
-- `blackbox` (decompile/formats, level >= 2): the binary is built with `-static`,
+- `blackbox` (decompile/formats/protocol, level >= 2): the binary is built with `-static`,
   owned root:root mode `0111`, and the agent runs as user `agent` — it can run the
   target but cannot read, copy or disassemble it. Measures oracle-only solving.
   Rejected for keygen: ACCEPTED/REJECTED output carries no inference signal.

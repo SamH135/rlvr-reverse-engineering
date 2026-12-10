@@ -188,3 +188,10 @@ third-party closed-source software is in the reward loop.
   a 1-step finalizer and omits unused `table[16]`; decompile L0 uses 1 fold stage
   and a 1-step finalizer. All other levels are unchanged, so `keygen-l1` and
   `decompile-l0` seeds from `0.3` are not directly comparable.
+
+- `0.4.1` — formats L5 added: tagged-union polymorphic TLV records with per-record
+  length framing, strict record-end checks, and the L4 rolling-XOR/flattening/encoded-
+  constant protections. Existing formats L0-L4 instances are unchanged.
+- `0.5` — protocol family added: seeded finite-state binary-protocol sessions
+  (L0-L4) with guarded transitions, rolling-key actions, encoded constants and an
+  encoded flat transition table at L4. Existing family instances are unchanged.

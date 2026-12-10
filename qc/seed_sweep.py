@@ -25,7 +25,7 @@ from rlvr_coding_env.families.formats.generator import generate as generate_form
 from rlvr_coding_env.families.keygen.generator import generate as generate_keygen
 
 FAMILIES = ("keygen", "decompile", "formats")
-LEVELS = {"keygen": range(7), "decompile": range(9), "formats": range(5)}
+LEVELS = {"keygen": range(7), "decompile": range(9), "formats": range(6)}
 REPORT_PATH = Path(__file__).with_name("REPORT.md")
 MAX_FAILURE_DETAILS = 5
 PROCESS_TIMEOUT_SECONDS = 10

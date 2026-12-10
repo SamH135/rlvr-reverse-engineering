@@ -17,6 +17,10 @@ from rlvr_coding_env.families.formats.taskset import (
     FormatsTasksetConfig,
 )
 from rlvr_coding_env.families.keygen.taskset import KeygenTaskset, KeygenTasksetConfig
+from rlvr_coding_env.families.protocol.taskset import (
+    ProtocolTaskset,
+    ProtocolTasksetConfig,
+)
 
 TASKSETS = [
     pytest.param(
@@ -50,6 +54,14 @@ TASKSETS = [
         "formats_grading",
         {"valid_pass_frac": 1.0, "invalid_pass_frac": 1.0},
         id="formats",
+    ),
+    pytest.param(
+        ProtocolTaskset,
+        ProtocolTasksetConfig,
+        0,
+        "protocol_grading",
+        {"hidden_pass_frac": 1.0},
+        id="protocol",
     ),
 ]
 

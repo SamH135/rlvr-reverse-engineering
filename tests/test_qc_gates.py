@@ -23,6 +23,11 @@ from rlvr_coding_env.families.formats.taskset import (
 )
 from rlvr_coding_env.families.keygen.generator import generate as keygen_generate
 from rlvr_coding_env.families.keygen.taskset import KeygenTaskset, KeygenTasksetConfig
+from rlvr_coding_env.families.protocol.generator import generate as protocol_generate
+from rlvr_coding_env.families.protocol.taskset import (
+    ProtocolTaskset,
+    ProtocolTasksetConfig,
+)
 
 RUNNER = (
     Path(__file__).resolve().parents[1]
@@ -167,19 +172,39 @@ def _family_case(family: str, level: int):
             [reference(xs) for xs in inputs],
             None,
         )
-    instance = formats_generate(0, level)
-    source = _equivalent_variant(instance.reference_source, "parse", "parse", "data")
-    reference = _execute_reference(instance.reference_source, "parse")
-    hex_inputs = [instance.sample_a.hex(), *[data.hex() for data in instance.hidden_files]]
+    if family == "formats":
+        instance = formats_generate(0, level)
+        source = _equivalent_variant(instance.reference_source, "parse", "parse", "data")
+        reference = _execute_reference(instance.reference_source, "parse")
+        hex_inputs = [
+            instance.sample_a.hex(),
+            *[data.hex() for data in instance.hidden_files],
+        ]
+        return (
+            instance,
+            source,
+            "parser.py",
+            "parse",
+            "json",
+            [[case_hex] for case_hex in hex_inputs],
+            [reference(bytes.fromhex(case_hex)) for case_hex in hex_inputs],
+            "hex",
+        )
+    instance = protocol_generate(0, level)
+    source = _equivalent_variant(
+        instance.reference_source, "simulate", "simulate", "events"
+    )
+    reference = _execute_reference(instance.reference_source, "simulate")
+    sessions = [instance.example_events, *instance.hidden_events]
     return (
         instance,
         source,
-        "parser.py",
-        "parse",
+        "protocol.py",
+        "simulate",
         "json",
-        [[case_hex] for case_hex in hex_inputs],
-        [reference(bytes.fromhex(case_hex)) for case_hex in hex_inputs],
-        "hex",
+        [[events] for events in sessions],
+        [reference(events) for events in sessions],
+        None,
     )
 
 
@@ -192,6 +217,9 @@ def _family_case(family: str, level: int):
         ("decompile", 4),
         ("formats", 0),
         ("formats", 4),
+        ("formats", 5),
+        ("protocol", 0),
+        ("protocol", 4),
     ],
 )
 def test_gate1_equivalent_alternate_gold_scores_full(tmp_path, family, level):
@@ -326,6 +354,10 @@ def _loaded_task(family: str, level: int):
         ).load()[0]
     if family == "formats":
         return FormatsTaskset(FormatsTasksetConfig(num_tasks=1, level=level)).load()[0]
+    if family == "protocol":
+        return ProtocolTaskset(
+            ProtocolTasksetConfig(num_tasks=1, level=level)
+        ).load()[0]
     return BugfixTaskset(BugfixTasksetConfig(num_tasks=1, level=level)).load()[0]
 
 
@@ -339,6 +371,9 @@ def _loaded_task(family: str, level: int):
         ("decompile", 4, "/tmp/decompile-build"),
         ("formats", 0, "/tmp/formats-build"),
         ("formats", 4, "/tmp/formats-build"),
+        ("formats", 5, "/tmp/formats-build"),
+        ("protocol", 0, "/tmp/protocol-build"),
+        ("protocol", 4, "/tmp/protocol-build"),
         ("bugfix", 1, None),
     ],
 )
@@ -379,13 +414,21 @@ def test_gate3_task_setup_does_not_disclose_reference_or_leave_build_files(
 
 @pytest.mark.parametrize(
     ("family", "level"),
-    [("keygen", 1), ("decompile", 0), ("formats", 0), ("bugfix", 1)],
+    [
+        ("keygen", 1),
+        ("decompile", 0),
+        ("formats", 0),
+        ("protocol", 0),
+        ("protocol", 4),
+        ("bugfix", 1),
+    ],
 )
 def test_gate7_train_eval_seed_ranges_are_disjoint(family, level):
     configs = {
         "keygen": (KeygenTaskset, KeygenTasksetConfig),
         "decompile": (DecompileTaskset, DecompileTasksetConfig),
         "formats": (FormatsTaskset, FormatsTasksetConfig),
+        "protocol": (ProtocolTaskset, ProtocolTasksetConfig),
         "bugfix": (BugfixTaskset, BugfixTasksetConfig),
     }
     taskset_type, config_type = configs[family]
