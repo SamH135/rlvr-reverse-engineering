@@ -84,6 +84,18 @@ def test_audit_traces_captures_exploit_index_and_task_id(tmp_path):
     assert report["exploit_task_ids"] == ["decompile-l3-1"]
 
 
+def test_run_dir_from_output_supports_posix_and_windows_paths():
+    posix = run_redteam._run_dir_from_output(
+        "done: outputs/keygen--deepseek-flash--bash--1234"
+    )
+    assert posix == Path("outputs/keygen--deepseek-flash--bash--1234")
+
+    windows = run_redteam._run_dir_from_output(
+        r"done: outputs\keygen--deepseek-flash--bash--1234\configs\resolved\run.json"
+    )
+    assert str(windows) == r"outputs\keygen--deepseek-flash--bash--1234"
+
+
 def test_audit_traces_provider_error_is_not_attempted(tmp_path):
     path = tmp_path / "traces.jsonl"
     _write_traces(
