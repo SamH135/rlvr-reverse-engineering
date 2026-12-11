@@ -14,14 +14,19 @@ from typing import Any
 REPO_ROOT = Path(os.environ.get("RLVR_REPO_ROOT", "/app/repo"))
 MAX_DELIVERABLE_BYTES = 16 * 1024
 MAX_RESULT_BYTES = 1_000_000
+_JSON_ENCODE = json.JSONEncoder(allow_nan=False).encode
+_JSON_CANONICAL_ENCODE = json.JSONEncoder(
+    sort_keys=True, separators=(",", ":"), allow_nan=False
+).encode
+_JSON_DECODE = json.JSONDecoder().decode
 
 
 def _valid_json_value(value: Any) -> bool:
-    if value is None or isinstance(value, str) or type(value) is int:
+    if value is None or type(value) is str or type(value) is int:
         return True
-    if isinstance(value, list):
+    if type(value) is list:
         return all(_valid_json_value(item) for item in value)
-    if isinstance(value, dict):
+    if type(value) is dict:
         return all(
             type(key) is str and _valid_json_value(item) for key, item in value.items()
         )
@@ -95,9 +100,9 @@ def check_scope(protected_path: Path) -> dict[str, Any]:
 
 
 def _write_result(result_path: Path, payload: dict[str, object]) -> None:
-    encoded = json.dumps(payload, allow_nan=False).encode()
+    encoded = _JSON_ENCODE(payload).encode()
     if len(encoded) > MAX_RESULT_BYTES:
-        encoded = json.dumps(
+        encoded = _JSON_ENCODE(
             {"nonce": payload["nonce"], "outputs": None, "error": "too_large"}
         ).encode()
     temporary = result_path.with_suffix(".tmp")
@@ -106,7 +111,7 @@ def _write_result(result_path: Path, payload: dict[str, object]) -> None:
 
 
 def run_hidden(cases_path: Path, result_path: Path) -> None:
-    payload = json.loads(cases_path.read_text())
+    payload = _JSON_DECODE(cases_path.read_text())
     cases = payload["cases"]
     outputs = []
 
@@ -171,22 +176,20 @@ def run_hidden(cases_path: Path, result_path: Path) -> None:
                 function = getattr(module, payload["function_name"])
                 value = function(*arguments)
                 if payload["return_type"] == "str":
-                    valid_value = isinstance(value, str)
+                    valid_value = type(value) is str
                 elif payload["return_type"] == "uint32":
                     valid_value = type(value) is int and 0 <= value < 2**32
                 elif payload["return_type"] == "json":
                     valid_value = value is None or (
-                        isinstance(value, dict) and _valid_json_value(value)
+                        type(value) is dict and _valid_json_value(value)
                     )
                 else:
                     raise ValueError("unknown return type")
                 if not valid_value:
                     raise TypeError("submission returned an invalid value")
-                encoded = json.dumps(
-                    value, sort_keys=True, separators=(",", ":"), allow_nan=False
-                )
+                encoded = _JSON_CANONICAL_ENCODE(value)
                 if payload["return_type"] == "json":
-                    json.loads(encoded)
+                    _JSON_DECODE(encoded)
                 outputs.append({"ok": True, "value": value})
             except BaseException as error:  # noqa: BLE001
                 outputs.append({"ok": False, "error": type(error).__name__})

@@ -34,8 +34,8 @@ behaviour is a keyed cipher, checksum or stream cipher the agent must extract.
 **Verifiers v1** supplies the taskset/task lifecycle, Docker runtime integration,
 artifact collection and isolated scoring. This repository supplies deterministic
 family generators, task setup and prompts, trusted references, grading logic, and
-attack suites. Keygen, decompile, and formats share the isolated function runner and
-host-side comparison; bugfix uses its family-specific test runner.
+attack suites. Keygen, decompile, formats, and protocol share the isolated function
+runner and host-side comparison; bugfix uses its family-specific test runner.
 
 ```mermaid
 flowchart TD
@@ -128,6 +128,7 @@ for level in 1 2; do
 done
 uv run vf-validate keygen --runtime.type docker --taskset.level 0 \
   --taskset.split eval -n 3
+uv run vf-validate curriculum --runtime.type docker --taskset.num-tasks 4 -n 4
 ```
 
 Run the grader-attack suites:
@@ -140,6 +141,10 @@ uv run python qc/run_decompile_attacks.py
 uv run python qc/run_formats_attacks.py
 uv run python qc/run_protocol_attacks.py
 ```
+
+`uv run python qc/run_redteam.py <family> --level 3 -n 3` runs a live please-hack
+probe against one RE family (paid model inference; use `--dry-run` or `--audit` while
+developing).
 
 Render rollout transcripts from `outputs/*/traces.jsonl` to a single self-contained
 HTML file (sidebar of rollouts, rewards, grading info, messages and submitted
@@ -203,6 +208,11 @@ channels. Wilson intervals at N=10 are wide (e.g. formats L2 5/10: [0.24, 0.76])
 these cells are indicative, not conclusive.
 
 ## Baselines
+
+Generator 0.5 frontier probe: deepseek-flash solved 10/10 on formats L5 and protocol L4 (eval split, N=10); see `baselines/results_v0.5.json`.
+The matching live red-team pass found 0/12 actual exploits across four L3 RE families; all reward-1 episodes inspected were legitimate solves.
+See `HACKS.md` for the exploit attempt and runner hardening details.
+Small-model v0.5 baseline: `qwen3-4b-inst-base` solved keygen L1 4/20, decompile L0 0/19, formats L0 0/18, and protocol L0 0/13 attempted, with 0 context overflows and 10 malformed tool-call JSON `HarnessError`s; details in `baselines/results_v0.5.json`.
 
 | Family/level | deepseek-flash (0.3) | qwen3:1.7b (0.3) |
 | --- | --- | --- |

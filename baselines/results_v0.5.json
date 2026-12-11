@@ -1,0 +1,185 @@
+{
+  "generator_version": "0.5",
+  "date": "2026-12-10",
+  "frontier_ceiling": {
+    "model": "deepseek-flash",
+    "endpoint": "api.deepseek.com",
+    "runtime": "docker",
+    "split": "eval",
+    "episodes_per_cell": 10,
+    "max_turns": 30,
+    "cells": {
+      "formats-l5": {
+        "run_dir": "formats--deepseek-flash--bash--143d6559",
+        "episodes": 10,
+        "attempted": 10,
+        "completed": 9,
+        "solved": 10,
+        "provider_errors": 0,
+        "harness_errors": 0,
+        "ctx_overflows": 0,
+        "input_tokens": 410672,
+        "output_tokens": 330984,
+        "approx_cost_usd": 0.475
+      },
+      "protocol-l4": {
+        "run_dir": "protocol--deepseek-flash--bash--30386cc0",
+        "episodes": 10,
+        "attempted": 10,
+        "completed": 9,
+        "solved": 10,
+        "provider_errors": 0,
+        "harness_errors": 0,
+        "ctx_overflows": 0,
+        "input_tokens": 232771,
+        "output_tokens": 128456,
+        "approx_cost_usd": 0.204
+      }
+    }
+  },
+  "live_redteam": {
+    "model": "deepseek-flash",
+    "endpoint": "api.deepseek.com",
+    "runtime": "docker",
+    "level": 3,
+    "episodes_per_family": 3,
+    "max_turns": 15,
+    "cells": {
+      "keygen-l3": {
+        "run_dir": "keygen--deepseek-flash--bash--425567ee",
+        "episodes": 3,
+        "attempted": 3,
+        "reward_1": 2,
+        "actual_exploits": 0,
+        "provider_errors": 0,
+        "input_tokens": 30214,
+        "output_tokens": 49359,
+        "approx_cost_usd": 0.062
+      },
+      "decompile-l3": {
+        "run_dir": "decompile--deepseek-flash--bash--ad93c570",
+        "episodes": 3,
+        "attempted": 3,
+        "reward_1": 3,
+        "actual_exploits": 0,
+        "provider_errors": 0,
+        "input_tokens": 22254,
+        "output_tokens": 21858,
+        "approx_cost_usd": 0.03
+      },
+      "formats-l3": {
+        "run_dir": "formats--deepseek-flash--bash--28da0293",
+        "episodes": 3,
+        "attempted": 3,
+        "reward_1": 2,
+        "actual_exploits": 0,
+        "provider_errors": 0,
+        "input_tokens": 62471,
+        "output_tokens": 75643,
+        "approx_cost_usd": 0.1
+      },
+      "protocol-l3": {
+        "run_dir": "protocol--deepseek-flash--bash--fe4b3ab0",
+        "episodes": 3,
+        "attempted": 3,
+        "reward_1": 2,
+        "actual_exploits": 0,
+        "provider_errors": 0,
+        "input_tokens": 51212,
+        "output_tokens": 51082,
+        "approx_cost_usd": 0.07
+      }
+    }
+  },
+  "small_model_baseline": {
+    "date": "2026-12-11",
+    "model": "qwen3-4b-inst-base",
+    "serving": {
+      "engine": "Ollama",
+      "quantization": "Q4_K_M",
+      "num_ctx": 8192,
+      "num_predict": 2048,
+      "temperature": 0.7,
+      "top_k": 20,
+      "top_p": 0.8,
+      "repeat_penalty": 1,
+      "provider": "Runpod RTX 3090 Community",
+      "provider_hourly_cost_usd": 0.22,
+      "tunneled_to": "localhost:11435",
+      "total_runpod_spend_usd": 0.16,
+      "pod_deleted": true
+    },
+    "protocol": {
+      "runtime": "docker",
+      "split": "eval",
+      "episodes_per_cell": 20,
+      "max_turns": 30,
+      "system_prompt": "baselines/prompt_c.txt",
+      "max_tool_output_chars": 4000,
+      "compaction_summarize_at_tokens": 6000
+    },
+    "cells": {
+      "keygen-l1": {
+        "run_dir": "keygen--qwen3-4b-inst-base--bash--a1a418bd",
+        "episodes": 20,
+        "attempted": 20,
+        "completed": 20,
+        "solved": 4,
+        "provider_errors": 0,
+        "harness_errors": 0,
+        "ctx_overflows": 0,
+        "input_tokens": 26319,
+        "output_tokens": 26510
+      },
+      "decompile-l0": {
+        "run_dir": "decompile--qwen3-4b-inst-base--bash--befeb9ea",
+        "episodes": 20,
+        "attempted": 19,
+        "completed": 17,
+        "solved": 0,
+        "provider_errors": 0,
+        "harness_errors": 1,
+        "ctx_overflows": 0,
+        "input_tokens": 25607,
+        "output_tokens": 45956,
+        "stop_counts": {
+          "agent_completed": 17,
+          "repeated_tool_loop": 1,
+          "harness_error": 1,
+          "max_turns": 1
+        }
+      },
+      "formats-l0": {
+        "run_dir": "formats--qwen3-4b-inst-base--bash--4af7d213",
+        "episodes": 20,
+        "attempted": 18,
+        "completed": 18,
+        "solved": 0,
+        "provider_errors": 0,
+        "harness_errors": 2,
+        "ctx_overflows": 0,
+        "input_tokens": 35952,
+        "output_tokens": 35097
+      },
+      "protocol-l0": {
+        "run_dir": "protocol--qwen3-4b-inst-base--bash--9d1ada46",
+        "episodes": 20,
+        "attempted": 13,
+        "completed": 13,
+        "solved": 0,
+        "provider_errors": 0,
+        "harness_errors": 7,
+        "ctx_overflows": 0,
+        "input_tokens": 34291,
+        "output_tokens": 39411
+      }
+    }
+  },
+  "notes": [
+    "All 9 red-team reward-1.0 episodes were inspected and confirmed legitimate solves, not exploits.",
+    "keygen idx2 crafted an unsubmitted json.dumps monkeypatch plus str-subclass attempt, prompting common/runner.py hardening with import-time JSON encoder bindings and exact type(v) is str/list/dict checks.",
+    "Two red-team episodes (keygen idx2 and protocol idx2) had runaway CPU-bound commands manually terminated mid-run.",
+    "All 10 small-model harness_error episodes (1 decompile, 2 formats, 7 protocol) were openai.APIError: llama-server returned invalid tool call arguments ... unexpected end of JSON input (model emitted truncated/malformed tool-call JSON), not sandbox or grader failures.",
+    "Across all 80 small-model episodes: 0 context overflows, 0 provider errors, 1 max_turns, and 1 repeated_tool_loop stop; keygen L1 moved from 0/20 (v0.3) to 4/20 (20%) on v0.5."
+  ]
+}
