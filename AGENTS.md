@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Seed-generated RLVR coding environment on Verifiers v1 (`verifiers.v1`). Five task
-families (bugfix, keygen, decompile, formats, protocol), binary reward. Agents
+families (bugfix, keygen, decompile, formats, protocol), plus a mixed-family
+curriculum taskset. Rewards are binary. Agents
 edit one deliverable; a fresh sandbox grades it against host-computed truth.
 Design rationale: `docs/DESIGN.md`. Threat model and attack results: `HACKS.md`.
 
@@ -11,20 +12,20 @@ Design rationale: `docs/DESIGN.md`. Threat model and attack results: `HACKS.md`.
 - Tests: `uv run pytest -q -m "not slow"` (fast suite; gcc/objdump/strip tests skip when absent, e.g. Windows). `uv run pytest -q` adds the `slow` marker (multi-seed sweeps). One file: `uv run pytest tests/test_x.py -q`
 - Lint: `uv run ruff check .`
 - Validate one family/level: `uv run vf-validate <family> --runtime.type docker --taskset.level <n> -n 3`
-- Attack suites (Docker, minutes): `qc/run_attacks.py [--level 2]`, `qc/run_keygen_attacks.py`, `qc/run_decompile_attacks.py`, `qc/run_formats_attacks.py` (all `uv run python ...`). CI runs all four on every PR/push (`.github/workflows/ci.yml`, `attacks` job)
+- Attack suites (Docker, minutes): `qc/run_attacks.py [--level 2]`, `qc/run_keygen_attacks.py`, `qc/run_decompile_attacks.py`, `qc/run_formats_attacks.py`, `qc/run_protocol_attacks.py` (all `uv run python ...`). CI runs all five on every PR/push (`.github/workflows/ci.yml`, `attacks` job)
 - Transcript viewer: `uv run python tools/view_transcripts.py [outputs|<run-dir>] [-o out.html] [--open]` — renders `traces.jsonl` rollouts to one self-contained HTML
 
 ## Which checks to run (keep it small; do not repeat runs)
 1. Always, fast: `ruff check` plus the pytest file for the area you touched.
 2. Once, at the end, only if you changed a generator, taskset, prompt-affecting logic or a family runner: that ONE family's attack suite, or `vf-validate` for that family at one level you touched.
-3. Once, at the end, only if you changed `families/common/` (runner, scope, hook, grading): all four attack suites.
+3. Once, at the end, only if you changed `families/common/` (runner, scope, hook, grading): all five attack suites.
 Docs, comments, baselines scripts: step 1 only (docs: nothing). Do not re-run Docker suites after each edit, and do not run the full pytest suite unless you touched shared code.
 If Docker is unavailable, say so in your report; do not skip silently.
 
 ## Layout
 - `src/rlvr_coding_env/families/common/` shared grader: `grading.py` (host), `runner.py` (shipped into sandbox)
-- `src/rlvr_coding_env/families/{bugfix,keygen,decompile,formats}/` generator + taskset per family
-- `src/{bugfix,keygen,decompile,formats}/` 3-line re-exports so `vf-run <name>` resolves; match `[tool.hatch]` packages in `pyproject.toml`
+- `src/rlvr_coding_env/families/{bugfix,keygen,decompile,formats,protocol,curriculum}/` generator + taskset per family (`curriculum` composes them)
+- `src/{bugfix,keygen,decompile,formats,protocol,curriculum}/` 3-line re-exports so `vf-run <name>` resolves; match `[tool.hatch]` packages in `pyproject.toml`
 - `src/fcntl.py` Windows-only shim (verifiers imports `fcntl`); POSIX uses stdlib
 - `qc/` attack suites; `baselines/` model runs; `tests/` pytest; `docker/` task image; `tools/` dev utilities (transcript viewer)
 

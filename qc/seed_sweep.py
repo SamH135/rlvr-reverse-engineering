@@ -23,9 +23,15 @@ from rlvr_coding_env.families.decompile.generator import generate as generate_de
 from rlvr_coding_env.families.formats.generator import canonical_json
 from rlvr_coding_env.families.formats.generator import generate as generate_formats
 from rlvr_coding_env.families.keygen.generator import generate as generate_keygen
+from rlvr_coding_env.families.protocol.generator import generate as generate_protocol
 
-FAMILIES = ("keygen", "decompile", "formats")
-LEVELS = {"keygen": range(7), "decompile": range(9), "formats": range(6)}
+FAMILIES = ("keygen", "decompile", "formats", "protocol")
+LEVELS = {
+    "keygen": range(7),
+    "decompile": range(9),
+    "formats": range(6),
+    "protocol": range(5),
+}
 REPORT_PATH = Path(__file__).with_name("REPORT.md")
 MAX_FAILURE_DETAILS = 5
 PROCESS_TIMEOUT_SECONDS = 10
@@ -327,6 +333,71 @@ def _check_formats(result: TaskResult, directory: Path) -> None:
             )
 
 
+def _check_protocol(result: TaskResult, directory: Path) -> None:
+    instance = generate_protocol(result.seed, result.level)
+    hidden = instance.hidden_events
+    encoded = [canonical_json(events) for events in hidden]
+    if (
+        len(hidden) != 50
+        or len(set(encoded)) != len(hidden)
+        or canonical_json(instance.example_events) in encoded
+    ):
+        _fail(
+            result,
+            "hidden sessions are not 50 unique sessions separate from the example",
+        )
+    if (
+        [] not in hidden
+        or not any(len(events) == 1 for events in hidden)
+        or not any(len(events) == 16 for events in hidden)
+    ):
+        _fail(result, "hidden sessions omit required length coverage")
+
+    reference = _namespace(
+        instance.reference_source, "<seed-sweep-protocol-reference>"
+    )["simulate"]
+    binary = directory / "proto"
+    optimization = "-O0" if result.level <= 1 else "-O2"
+    _compile(
+        instance.c_source,
+        binary,
+        optimization,
+        strip_binary=result.level >= 2,
+    )
+    result.disasm_lines = _disasm_lines(binary)
+
+    sessions = [instance.example_events, *hidden]
+    outputs = [reference(events) for events in sessions]
+    if len({canonical_json(output) for output in outputs}) <= 1:
+        _fail(result, "degenerate: constant output over protocol sessions")
+    if len({output["final_state"] for output in outputs}) <= 1:
+        _fail(result, "degenerate: constant final state over protocol sessions")
+    event_outputs = [value for output in outputs for value in output["outputs"]]
+    if not any(type(value) is int for value in event_outputs) or not any(
+        value is None for value in event_outputs
+    ):
+        _fail(result, "protocol sessions do not contain both accepted and rejected outputs")
+    if canonical_json(outputs[0]) != instance.example_output:
+        _fail(result, "visible example output differs from the trusted reference")
+    for label, events, expected in [
+        ("visible example", instance.example_events, outputs[0]),
+        *[
+            (f"hidden session {index}", events, expected)
+            for index, (events, expected) in enumerate(zip(hidden, outputs[1:], strict=True))
+        ],
+    ]:
+        process = _run(
+            [str(binary), *(f"{op}:{arg}" for op, arg in events)]
+        )
+        _record_process_mismatch(
+            result,
+            label,
+            process,
+            canonical_json(expected) + "\n",
+            0,
+        )
+
+
 def _check_task(job: tuple[str, int, int]) -> TaskResult:
     family, level, seed = job
     result = TaskResult(family=family, level=level, seed=seed)
@@ -337,8 +408,10 @@ def _check_task(job: tuple[str, int, int]) -> TaskResult:
                 _check_keygen(result, directory)
             elif family == "decompile":
                 _check_decompile(result, directory)
-            else:
+            elif family == "formats":
                 _check_formats(result, directory)
+            else:
+                _check_protocol(result, directory)
     except Exception as error:  # noqa: BLE001 - capture each task's sweep failure
         _fail(result, f"{type(error).__name__}: {error}")
     return result
@@ -491,11 +564,43 @@ def _parse_args() -> argparse.Namespace:
         metavar=("FAMILY", "LEVEL", "SPLIT", "TASKS", "GOLD_VALID", "NOOP_VALID"),
         help="update the report with one completed Docker validation result",
     )
+    parser.add_argument(
+        "--docker",
+        action="store_true",
+        help="run the sweep inside the task Docker image",
+    )
+    parser.add_argument(
+        "--image",
+        default="rlvr-keygen:0.2",
+        help="Docker image used with --docker",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
     args = _parse_args()
+    if args.docker:
+        repo_root = Path(__file__).resolve().parents[1]
+        forwarded = [argument for argument in sys.argv[1:] if argument != "--docker"]
+        completed = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "-v",
+                f"{repo_root}:/w",
+                "-w",
+                "/w",
+                "-e",
+                "PYTHONPATH=/w/src",
+                args.image,
+                "python3",
+                "qc/seed_sweep.py",
+                *forwarded,
+            ],
+            check=False,
+        )
+        return completed.returncode
     if args.docker_result:
         return _update_docker_report(args.docker_result)
 

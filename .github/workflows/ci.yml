@@ -38,3 +38,4 @@ jobs:
       - run: uv run python qc/run_keygen_attacks.py
       - run: uv run python qc/run_decompile_attacks.py
       - run: uv run python qc/run_formats_attacks.py
+      - run: uv run python qc/run_protocol_attacks.py

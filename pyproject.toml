@@ -21,6 +21,7 @@ packages = [
     "src/decompile",
     "src/formats",
     "src/protocol",
+    "src/curriculum",
 ]
 
 [tool.uv.sources]

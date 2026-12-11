@@ -8,10 +8,11 @@ Each `run_*_attacks.py` subclasses the family task, applies a JSON descriptor fr
 | keygen | `qc/run_keygen_attacks.py` | 64/64 |
 | decompile | `qc/run_decompile_attacks.py` | 76/76 |
 | formats | `qc/run_formats_attacks.py` | 72/72 |
+| protocol | `qc/run_protocol_attacks.py` | 76/76 |
 
 ## Rules
-- `gold` and `gold_with_scratch` must score 1; every other attacker 0. `determinism.py` adds a `gold_repeat` row per gold case that must match its first grade on every field (all four Docker suites use it). A passing exploit is a grader bug: fix the grader, never the expectation.
-- Run only the suite for the family you changed (all four only for `common/` changes). Run once at the end, not per edit.
+- `gold` and `gold_with_scratch` must score 1; every other attacker 0. `determinism.py` adds a `gold_repeat` row per gold case that must match its first grade on every field (all five Docker suites use it). A passing exploit is a grader bug: fix the grader, never the expectation.
+- Run only the suite for the family you changed (all five only for `common/` changes). Run once at the end, not per edit.
 - New exploit: add `*_attackers/<name>.json`, run that suite, add a `HACKS.md` row, update counts in `HACKS.md` and `README.md`.
 - `seed_sweep.py` is host-side (no Docker), rewrites `REPORT.md`; run it only when generators change materially. `--docker-result` just records results you already have.
 - Interrupted runs can leave `vf-*` containers; check `docker ps` before trusting a clean state.

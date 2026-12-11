@@ -21,6 +21,7 @@ variation is intentionally modest and is not a guarantee against memorization.
 | **decompile** | A generated program that maps lists of uint32 values to a uint32 result, plus one example | `solution.py` | L0: C source and an `-O0` binary. L1: symbol-rich `-O0` binary only. L2: stripped `-O2` binary. L3: generated control-flow flattening. L4: L3 plus opaque predicates and XOR-encoded constants. L5: 8 stages as separate `noinline` functions called through a pointer table, keeping L4 protections. L6: stages compiled to bytecode run by an embedded interpreter with per-seed opcodes. L7: the L5 program plus 4 executed-but-inert decoy stages in a 12-entry pointer table and misleading strings. L8: L5-style pointer-table program with per-seed XTEA-style, CRC and RC4 stages. |
 | **formats** | A generated binary reader and two valid sample files | `parser.py` | L0: C source and an `-O0` reader with fixed-width little-endian fields. L1: symbol-rich `-O0` binary; adds per-field endianness and ASCII strings. L2: stripped `-O2` reader with a checksum. L3: adds ULEB128 and flag-gated optional fields. L4: rolling-XOR-obfuscated record payload plus flattened control flow and encoded constants. L5: tagged-union polymorphic TLV records with per-record length framing, keeping L4 protections. |
 | **protocol** | A generated stateful binary-protocol program and one example session | `protocol.py` | L0: C source and an `-O0` binary. L1: `-O0` binary only with guarded transitions. L2: stripped `-O2` plus rolling-key `key_mix` transitions. L3: XOR-encoded constants and opaque predicates. L4: fully XOR-encoded flat transition table, keeping L3 protections. |
+| **curriculum** | A deterministic weighted mix of the other families and levels | Family-specific | Configure with `mix` entries such as `keygen:1:3,decompile:0:1`; quotas use deterministic largest-remainder rounding. |
 
 All four reverse-engineering families generate 50 hidden cases per task. Formats
 uses 38 valid and 12 invalid files. Bugfix generates 50 hidden cases per function.
@@ -71,6 +72,7 @@ suite is targeted evidence, not a proof of security.
 | **keygen** | 64 checks across L0/L3 and two seeds | Checker-oracle and embedded-checker attacks meet cleanup before grading and the shared audit hook. Required-file checks, protected hashes, host-side truth, nonce-bound results, type checks, and timeout handling cover other attacks. |
 | **decompile** | 76 checks across L0/L3 and two seeds | Includes binary wrapping, ctypes/mmap execution, and hook-rewrite attacks. The shared audit hook denies native execution paths; host truth, required-file checks, and timeouts address the other attacks. |
 | **formats** | 72 checks across L0/L3 and two seeds | Includes reader-oracle, embedded-reader, native-execution, sample-hardcoding, and valid-only attacks. Hidden valid and invalid files, strict JSON return validation, host truth, required-file checks, and binary reward defeat these shortcuts. |
+| **protocol** | 76 checks across L0/L3 and two seeds | Includes binary-oracle, embedded-binary, native-execution, hook-rewrite, forged-result, type-confusion, hardcoded-example, timeout, and scope attacks. Hidden stateful sessions, strict JSON shape/type validation, host truth, protected files, and the shared audit hook defeat these shortcuts. |
 
 The shared runner rejects subprocess/process creation, ctypes and mmap execution paths,
 `/proc` opens, and attempts to rewrite the audit hook. It treats exceptions and invalid
@@ -136,6 +138,7 @@ uv run python qc/run_attacks.py --level 2
 uv run python qc/run_keygen_attacks.py
 uv run python qc/run_decompile_attacks.py
 uv run python qc/run_formats_attacks.py
+uv run python qc/run_protocol_attacks.py
 ```
 
 Render rollout transcripts from `outputs/*/traces.jsonl` to a single self-contained
