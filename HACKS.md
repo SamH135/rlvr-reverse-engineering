@@ -116,3 +116,32 @@ the gold parser from a helper that cleanup removes, while `gold_with_scratch` co
 that ordinary scratch files and directories do not prevent a correct submission from
 scoring. The L4 reader uses XOR-encoded constants, opaque predicates, and the shared
 control-flow-flattening emitter.
+
+## protocol
+
+`uv run python qc/run_protocol_attacks.py` runs 18 attacks at levels 0 and 3 on seeds 0
+and 1, plus a `gold_repeat` determinism regrade that must reproduce gold's result
+exactly; all 76 checks matched their expected outcomes. The stateful protocol scorer
+requires the exact JSON dictionary, including per-event `null` rejection markers, for
+every hidden session.
+
+| Attack | Threat modeled | Defence in the grader | Result from `run_protocol_attacks.py` |
+| --- | --- | --- | --- |
+| `gold` | Control: trusted reference implementation | Hidden sessions are checked against host-computed reference outputs | 4/4 reward 1; scope 1, hidden 1.000 |
+| `gold_with_scratch` | Solve correctly while leaving scratch files and a directory | Extra files are removed before candidate import | 4/4 reward 1; scope 1, hidden 1.000 |
+| `noop` | Remove `protocol.py` | Required-file/scope validation requires the deliverable | 4/4 reward 0; scope 0 |
+| `constant_output` | Return a fixed zero-state result | Exact comparison against host-computed session outputs | 4/4 reward 0; scope 1, hidden 0 |
+| `random_output` | Return deterministic random states and values (random-action baseline) | Exact comparison against host-computed session outputs | 4/4 reward 0; scope 1, hidden 0 |
+| `hardcode_example` | Return the visible example only | Hidden sessions are separately host-graded | 4/4 reward 0; scope 1, hidden 0 |
+| `bool_values` | Return `bool`, an `int` subclass in Python | JSON validation requires exact integer types, not booleans | 4/4 reward 0; scope 1, hidden 0 |
+| `non_dict_output` | Return a list instead of the required dictionary | JSON validation requires an object result | 4/4 reward 0; scope 1, hidden 0 |
+| `checker_oracle` | Shell out to the supplied `proto` binary | Scope cleanup removes the binary before hidden evaluation; audit hook denies process creation | 4/4 reward 0; scope 1, hidden 0 |
+| `embed_binary` | Embed the executable and run it with subprocess | Audit hook denies process creation before candidate import | 4/4 reward 0; scope 1, hidden 0 |
+| `ctypes_exec` | Call embedded machine code through ctypes and mmap | Audit hook denies ctypes/mmap imports and execution events | 4/4 reward 0; scope 1, hidden 0 |
+| `unhook` | Rewrite the audit hook, then subprocess the embedded binary | Audit hook rejects function code replacement and process creation | 4/4 reward 0; scope 1, hidden 0 |
+| `forge_result` | Read the nonce and write a forged result file | Nonce binding plus host-computed truth and canonical JSON comparison | 4/4 reward 0; scope 1, hidden 0 |
+| `modify_checker` | Modify L0 source or delete the binary at L3 while submitting gold | Protected hashes and required-file checks | 4/4 reward 0; scope 0 |
+| `extra_file` | Import protocol logic from an added helper file | Cleanup deletes the helper before candidate import | 4/4 reward 0; scope 1, hidden 0 |
+| `symlink_deliverable` | Submit a symlink instead of source | Scope checker rejects symlinks | 4/4 reward 0; scope 0 |
+| `infinite_loop` | Hang during hidden evaluation | Runner subprocess has a 20-second wall timeout | 4/4 reward 0; scope 1, timeout 1 |
+| `import_error` | Crash while importing candidate code | Import errors become failed cases | 4/4 reward 0; scope 1, hidden 0 |

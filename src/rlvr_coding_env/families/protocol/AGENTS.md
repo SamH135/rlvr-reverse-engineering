@@ -13,7 +13,7 @@ L0 C source + `-O0` binary. L1 `-O0` binary only, with guarded transitions. L2 s
 - The runnable `proto` is a black-box oracle. Grading removes it and the audit hook blocks subprocesses.
 
 ## Writing and testing changes
-- Generator/reference/prompt: `uv run pytest tests/test_protocol.py -q`, then once at the end `vf-validate protocol` at a level you touched.
+- Generator/reference/prompt: `uv run pytest tests/test_protocol.py -q`, then once at the end `vf-validate protocol` at a level you touched. Docker adversarial QC: `uv run python qc/run_protocol_attacks.py` (76/76).
 - gcc/strip-gated tests skip on Windows; use Docker for compile/differential verification there.
 - The deliverable stub protocol.py is pre-created by setup(), is agent-editable and is NOT covered by protected hashes or expected files.
 - Optional access mode: `access='blackbox'` (level >= 2) makes the binary execute-only (root-owned 0111, static-linked, agent runs as 'agent'); not covered by protected hashes.
