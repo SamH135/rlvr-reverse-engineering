@@ -14,7 +14,10 @@ from verifiers.v1.utils.artifacts import collect
 
 from rlvr_coding_env.families.bugfix.generator import generate
 from rlvr_coding_env.families.common import EVAL_SEED_BASE
-from rlvr_coding_env.families.common.guards import RolloutGuardMixin
+from rlvr_coding_env.families.common.guards import (
+    DEFAULT_TASK_TIMEOUT,
+    RolloutGuardMixin,
+)
 
 REPO_ROOT = "/app/repo"
 GRADER_ROOT = "/grader"
@@ -34,6 +37,7 @@ class BugfixData(vf.TaskData):
     reference_source: str
     loop_guard: bool = True
     max_tool_output_chars: int | None = None
+    timeout: vf.TaskTimeout = DEFAULT_TASK_TIMEOUT
 
 
 class BugfixTask(RolloutGuardMixin, vf.Task[BugfixData]):

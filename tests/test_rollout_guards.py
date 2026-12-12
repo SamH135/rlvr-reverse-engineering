@@ -11,7 +11,15 @@ from verifiers.v1.trace import AgentInfo, TraceTask
 from verifiers.v1.utils.decorators import discover_decorated
 
 from rlvr_coding_env.families.bugfix.taskset import BugfixTaskset, BugfixTasksetConfig
-from rlvr_coding_env.families.common.guards import LOOP_NUDGE, _clip_text
+from rlvr_coding_env.families.common.guards import (
+    DEFAULT_TASK_TIMEOUT,
+    LOOP_NUDGE,
+    _clip_text,
+)
+from rlvr_coding_env.families.curriculum.taskset import (
+    CurriculumTaskset,
+    CurriculumTasksetConfig,
+)
 from rlvr_coding_env.families.decompile.taskset import (
     DecompileTaskset,
     DecompileTasksetConfig,
@@ -158,6 +166,22 @@ def test_taskset_guard_config_defaults_propagation_and_validation(
 
     with pytest.raises(ValidationError):
         config_type(max_tool_output_chars=199)
+
+
+@pytest.mark.parametrize(("taskset_type", "config_type", "level"), TASKSETS)
+def test_family_tasks_default_timeout(taskset_type, config_type, level):
+    task = taskset_type(config_type(num_tasks=1, level=level)).load()[0]
+    assert task.data.timeout == DEFAULT_TASK_TIMEOUT
+    assert task.data.timeout.setup == 60.0
+    assert task.data.timeout.agent == 300.0
+    assert task.data.timeout.finalize == 30.0
+    assert task.data.timeout.scoring == 60.0
+
+
+def test_curriculum_tasks_default_timeout():
+    tasks = CurriculumTaskset(CurriculumTasksetConfig(num_tasks=4)).load()
+    assert tasks
+    assert all(task.data.timeout == DEFAULT_TASK_TIMEOUT for task in tasks)
 
 
 @pytest.mark.parametrize(("taskset_type", "config_type", "level"), TASKSETS)
