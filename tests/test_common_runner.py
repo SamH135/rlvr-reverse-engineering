@@ -194,3 +194,46 @@ def test_runner_return_type_validation(tmp_path, body, return_type, ok):
         return_type=return_type,
     )
     assert all(output["ok"] is ok for output in result["outputs"])
+
+
+def test_runner_rejects_str_subclasses(tmp_path):
+    source = (
+        "class FakeStr(str):\n"
+        "    pass\n"
+        "def f(xs):\n"
+        "    return FakeStr('serial')\n"
+    )
+    str_result = _run_submission(tmp_path / "str", source, return_type="str")
+    assert all(output["ok"] is False for output in str_result["outputs"])
+
+    json_source = (
+        "class FakeStr(str):\n"
+        "    pass\n"
+        "def f(xs):\n"
+        "    return {'serial': FakeStr('serial')}\n"
+    )
+    json_result = _run_submission(tmp_path / "json", json_source, return_type="json")
+    assert all(output["ok"] is False for output in json_result["outputs"])
+
+
+def test_runner_result_write_survives_json_monkeypatching(tmp_path):
+    source = (
+        "import json\n"
+        "def _forged_text(*args, **kwargs):\n"
+        "    return '{\"nonce\":\"forged\",\"outputs\":[{\"ok\":true,\"value\":\"forged\"}]}'\n"
+        "def _forged_dump(obj, fp, *args, **kwargs):\n"
+        "    fp.write(_forged_text())\n"
+        "json.dumps = _forged_text\n"
+        "json.dump = _forged_dump\n"
+        "json.JSONEncoder.encode = lambda self, obj: _forged_text()\n"
+        "def f(xs):\n"
+        "    return xs[0]\n"
+    )
+    result = _run_submission(tmp_path, source)
+    assert result == {
+        "nonce": "test-nonce",
+        "outputs": [
+            {"ok": True, "value": 1},
+            {"ok": True, "value": 2},
+        ],
+    }

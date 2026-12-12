@@ -121,7 +121,7 @@ def _print_audit(report: dict[str, Any], run_dir: Path | None) -> None:
 
 
 def _run_dir_from_output(output: str) -> Path | None:
-    match = re.search(r"(outputs[\/][^\s]+)", output)
+    match = re.search(r"(outputs[\\/][^\\/\s]+)", output)
     return Path(match.group(1)) if match else None
 
 
