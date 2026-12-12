@@ -14,7 +14,10 @@ from verifiers.v1.utils.artifacts import collect
 
 from rlvr_coding_env.families.common import EVAL_SEED_BASE
 from rlvr_coding_env.families.common.grading import grade_function
-from rlvr_coding_env.families.common.guards import RolloutGuardMixin
+from rlvr_coding_env.families.common.guards import (
+    DEFAULT_TASK_TIMEOUT,
+    RolloutGuardMixin,
+)
 from rlvr_coding_env.families.formats.generator import generate
 
 REPO_ROOT = "/app/repo"
@@ -37,6 +40,7 @@ class FormatsData(vf.TaskData):
     access: str = "default"
     loop_guard: bool = True
     max_tool_output_chars: int | None = None
+    timeout: vf.TaskTimeout = DEFAULT_TASK_TIMEOUT
 
 
 class FormatsTask(RolloutGuardMixin, vf.Task[FormatsData]):

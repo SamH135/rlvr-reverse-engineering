@@ -2,6 +2,13 @@
 
 import verifiers.v1 as vf
 
+DEFAULT_TASK_TIMEOUT = vf.TaskTimeout(
+    setup=60.0,
+    agent=300.0,
+    finalize=30.0,
+    scoring=60.0,
+)
+
 LOOP_NUDGE = "\n[note: you are repeating the same command. If your deliverable is written and verified, reply in plain text to finish; otherwise try a different command.]"
 
 
