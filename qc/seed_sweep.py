@@ -28,7 +28,7 @@ from rlvr_coding_env.families.protocol.generator import generate as generate_pro
 FAMILIES = ("keygen", "decompile", "formats", "protocol")
 LEVELS = {
     "keygen": range(7),
-    "decompile": range(9),
+    "decompile": range(10),
     "formats": range(6),
     "protocol": range(5),
 }
@@ -74,6 +74,55 @@ def _compile(
     source.write_text(source_text, encoding="utf-8")
     subprocess.run(
         ["gcc", optimization, str(source), "-o", str(binary)],
+        capture_output=True,
+        check=True,
+        text=True,
+        timeout=120,
+    )
+    if strip_binary:
+        subprocess.run(
+            ["strip", str(binary)],
+            capture_output=True,
+            check=True,
+            text=True,
+            timeout=30,
+        )
+
+
+def _compile_units(
+    units: dict[str, str],
+    binary: Path,
+    *,
+    strip_binary: bool,
+) -> None:
+    build = binary.parent / "units"
+    build.mkdir(exist_ok=True)
+    for name, content in units.items():
+        (build / name).write_text(content, encoding="utf-8")
+    objects = []
+    for name in sorted(name for name in units if name.endswith(".c")):
+        obj = build / f"{name[:-2]}.o"
+        subprocess.run(
+            [
+                "gcc",
+                "-O2",
+                "-fno-inline",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-c",
+                str(build / name),
+                "-o",
+                str(obj),
+            ],
+            capture_output=True,
+            check=True,
+            text=True,
+            timeout=120,
+        )
+        objects.append(str(obj))
+    subprocess.run(
+        ["gcc", *objects, "-o", str(binary)],
         capture_output=True,
         check=True,
         text=True,
@@ -207,12 +256,19 @@ def _check_decompile(result: TaskResult, directory: Path) -> None:
     )["f"]
     binary = directory / "prog"
     optimization = "-O0" if result.level <= 1 else "-O2"
-    _compile(
-        instance.c_source,
-        binary,
-        optimization,
-        strip_binary=result.level >= 2,
-    )
+    if instance.c_units:
+        _compile_units(
+            instance.c_units,
+            binary,
+            strip_binary=result.level >= 2,
+        )
+    else:
+        _compile(
+            instance.c_source,
+            binary,
+            optimization,
+            strip_binary=result.level >= 2,
+        )
     result.disasm_lines = _disasm_lines(binary)
 
     if len({reference(xs) for xs in hidden}) <= 1:

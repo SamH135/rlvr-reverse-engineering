@@ -9,6 +9,10 @@ from rlvr_coding_env.families.decompile.generator import (
     CRYPTO_HELPERS_PY,
     generate,
 )
+from rlvr_coding_env.families.decompile.taskset import (
+    DecompileTaskset,
+    DecompileTasksetConfig,
+)
 
 
 def _reference(source: str):
@@ -18,13 +22,44 @@ def _reference(source: str):
 
 
 def _compile(instance, binary, optimize: str):
-    source = binary.with_suffix(".c")
-    source.write_text(instance.c_source, encoding="utf-8")
-    subprocess.run(
-        ["gcc", optimize, str(source), "-o", str(binary)],
-        check=True,
-        capture_output=True,
-    )
+    if instance.c_units:
+        build = binary.with_name(binary.name + "-units")
+        build.mkdir()
+        for name, content in instance.c_units.items():
+            (build / name).write_text(content, encoding="utf-8")
+        objects = []
+        for name in sorted(name for name in instance.c_units if name.endswith(".c")):
+            obj = build / f"{name[:-2]}.o"
+            subprocess.run(
+                [
+                    "gcc",
+                    "-O2",
+                    "-fno-inline",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-c",
+                    str(build / name),
+                    "-o",
+                    str(obj),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            objects.append(str(obj))
+        subprocess.run(
+            ["gcc", *objects, "-o", str(binary)],
+            check=True,
+            capture_output=True,
+        )
+    else:
+        source = binary.with_suffix(".c")
+        source.write_text(instance.c_source, encoding="utf-8")
+        subprocess.run(
+            ["gcc", optimize, str(source), "-o", str(binary)],
+            check=True,
+            capture_output=True,
+        )
     if instance.level >= 2:
         subprocess.run(["strip", str(binary)], check=True, capture_output=True)
 
@@ -40,7 +75,7 @@ def _run(binary, xs: list[int]) -> int:
     return int(result.stdout.strip())
 
 
-@pytest.mark.parametrize("level", range(9))
+@pytest.mark.parametrize("level", range(10))
 def test_generation_is_deterministic_and_has_required_hidden_shapes(level: int):
     for seed in range(20):
         instance = generate(seed, level)
@@ -104,7 +139,7 @@ def test_level_zero_is_single_fold_stage_with_single_step_finalizer():
 
 
 @pytest.mark.skipif(shutil.which("gcc") is None, reason="host gcc is unavailable")
-@pytest.mark.parametrize("level", range(9))
+@pytest.mark.parametrize("level", range(10))
 def test_reference_matches_compiled_program_on_200_inputs_per_seed(
     tmp_path, level: int
 ):
@@ -147,7 +182,7 @@ def test_level_three_flattening_increases_disassembly_size(tmp_path):
 
 
 @pytest.mark.skipif(shutil.which("gcc") is None, reason="host gcc is unavailable")
-@pytest.mark.parametrize("level", [4, 5, 6, 7, 8])
+@pytest.mark.parametrize("level", [4, 5, 6, 7, 8, 9])
 def test_encoded_level_binary_does_not_contain_raw_data_constants(tmp_path, level):
     instance = generate(0, level)
     binary = tmp_path / f"prog-{level}"
@@ -214,3 +249,50 @@ def test_level_eight_reference_uses_all_crypto_stages():
             if "__attribute__((noinline))" in line
         ]
         assert len(kinds) == 6
+
+def test_level_nine_multi_tu_units_are_deterministic_and_linked():
+    first = generate(0, 9)
+    assert first == generate(0, 9)
+    assert sorted(first.c_units) == [
+        "cipher.c",
+        "common.h",
+        "dispatch.c",
+        "main.c",
+        "state.c",
+    ]
+    assert first.c_source == (chr(10) * 2).join(
+        f"/* === {name} === */" + chr(10) + first.c_units[name]
+        for name in sorted(first.c_units)
+    )
+    assert "struct Ctx" in first.c_units["common.h"]
+    assert "run_pipeline" in first.c_units["dispatch.c"]
+    assert "static const stage_fn table[]" in first.c_units["dispatch.c"]
+    assert "static const uint8_t schedule[]" in first.c_units["dispatch.c"]
+    assert "volatile uint32_t ka" in first.c_units["main.c"]
+    assert first.c_units["cipher.c"].count("void decoy_") == 2
+    assert "stage_0" in first.c_units["cipher.c"]
+    assert "stage_3" in first.c_units["state.c"]
+
+
+def test_level_nine_reference_is_valid_nondegenerate_and_constants_populated():
+    for seed in range(10):
+        instance = generate(seed, 9)
+        reference = _reference(instance.reference_source)
+        outputs = [reference(xs) for xs in instance.hidden_inputs]
+        assert all(type(value) is int and 0 <= value <= 0xFFFFFFFF for value in outputs)
+        assert len(set(outputs)) > 1
+        assert len(instance.raw_constants) >= 18
+        assert instance.example_output == reference(instance.example_input)
+
+
+def test_decompile_taskset_loads_level_nine():
+    task = DecompileTaskset(DecompileTasksetConfig(num_tasks=1, level=9)).load()[0]
+    assert task.data.level == 9
+    assert sorted(task.data.c_units) == [
+        "cipher.c",
+        "common.h",
+        "dispatch.c",
+        "main.c",
+        "state.c",
+    ]
+

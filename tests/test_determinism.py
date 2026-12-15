@@ -12,7 +12,7 @@ from rlvr_coding_env.families.protocol.generator import generate as protocol_gen
 
 GENERATORS = [
     pytest.param(keygen_generate, range(7), id="keygen"),
-    pytest.param(decompile_generate, range(9), id="decompile"),
+    pytest.param(decompile_generate, range(10), id="decompile"),
     pytest.param(formats_generate, range(6), id="formats"),
     pytest.param(protocol_generate, range(5), id="protocol"),
     pytest.param(bugfix_generate, [1, 2], id="bugfix"),
@@ -38,7 +38,7 @@ def test_keygen_hidden_names_exclude_example():
 
 
 def test_decompile_hidden_inputs_exclude_example():
-    for level in range(9):
+    for level in range(10):
         instance = decompile_generate(0, level)
         assert len(instance.hidden_inputs) == 50
         assert instance.example_input not in instance.hidden_inputs
@@ -63,7 +63,7 @@ def test_hidden_outputs_are_not_constant(family):
     """Degenerate instances (constant outputs over all hidden cases) are bugs."""
     levels = {
         "keygen": range(7),
-        "decompile": range(9),
+        "decompile": range(10),
         "formats": range(6),
         "protocol": range(5),
     }[family]

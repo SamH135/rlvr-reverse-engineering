@@ -35,6 +35,7 @@ class DecompileData(vf.TaskData):
     example_input: list[int]
     example_output: int
     hidden_inputs: list[list[int]]
+    c_units: dict[str, str] = Field(default_factory=dict)
     access: str = "default"
     loop_guard: bool = True
     max_tool_output_chars: int | None = None
@@ -49,22 +50,59 @@ class DecompileTask(RolloutGuardMixin, vf.Task[DecompileData]):
             await runtime.write(f"{REPO_ROOT}/{path}", content.encode("utf-8"))
         await runtime.run(["rm", "-rf", "/tmp/decompile-build"], {})
         await runtime.run(["mkdir", "-p", "/tmp/decompile-build"], {})
-        await runtime.write(
-            "/tmp/decompile-build/prog.c", self.data.c_source.encode("utf-8")
-        )
-        optimization = "-O0" if self.data.level <= 1 else "-O2"
-        gcc_command = [
-            "gcc",
-            optimization,
-            "/tmp/decompile-build/prog.c",
-            "-o",
-            "/tmp/decompile-build/prog",
-        ]
-        if self.data.access == "blackbox":
-            gcc_command.insert(1, "-static")
-        compiled = await runtime.run(gcc_command, {})
-        if compiled.exit_code:
-            raise RuntimeError("could not compile the decompile program")
+        if self.data.c_units:
+            for name, content in self.data.c_units.items():
+                await runtime.write(f"/tmp/decompile-build/{name}", content.encode("utf-8"))
+            obj_files = []
+            for name in sorted(
+                name for name in self.data.c_units if name.endswith(".c")
+            ):
+                obj = f"/tmp/decompile-build/{name[:-2]}.o"
+                compiled = await runtime.run(
+                    [
+                        "gcc",
+                        "-O2",
+                        "-fno-inline",
+                        "-Wall",
+                        "-Wextra",
+                        "-Werror",
+                        "-c",
+                        f"/tmp/decompile-build/{name}",
+                        "-o",
+                        obj,
+                    ],
+                    {},
+                )
+                if compiled.exit_code:
+                    raise RuntimeError(f"could not compile decompile unit {name}")
+                obj_files.append(obj)
+            link_cmd = [
+                "gcc",
+                *(["-static"] if self.data.access == "blackbox" else []),
+                *obj_files,
+                "-o",
+                "/tmp/decompile-build/prog",
+            ]
+            linked = await runtime.run(link_cmd, {})
+            if linked.exit_code:
+                raise RuntimeError("could not link the decompile program")
+        else:
+            await runtime.write(
+                "/tmp/decompile-build/prog.c", self.data.c_source.encode("utf-8")
+            )
+            optimization = "-O0" if self.data.level <= 1 else "-O2"
+            gcc_command = [
+                "gcc",
+                optimization,
+                "/tmp/decompile-build/prog.c",
+                "-o",
+                "/tmp/decompile-build/prog",
+            ]
+            if self.data.access == "blackbox":
+                gcc_command.insert(1, "-static")
+            compiled = await runtime.run(gcc_command, {})
+            if compiled.exit_code:
+                raise RuntimeError("could not compile the decompile program")
         if self.data.level >= 2:
             stripped = await runtime.run(["strip", "/tmp/decompile-build/prog"], {})
             if stripped.exit_code:
@@ -206,7 +244,7 @@ class DecompileTasksetConfig(vf.TasksetConfig):
     num_tasks: int = Field(20, ge=1)
     seed_offset: int = 0
     split: Literal["train", "eval"] = "train"
-    level: int = Field(0, ge=0, le=8)
+    level: int = Field(0, ge=0, le=9)
     access: Literal["default", "blackbox", "static"] = "default"
     loop_guard: bool = True
     max_tool_output_chars: int | None = Field(None, ge=200)
@@ -271,6 +309,7 @@ class DecompileTaskset(vf.Taskset[DecompileTask, DecompileTasksetConfig]):
                 example_input=instance.example_input,
                 example_output=instance.example_output,
                 hidden_inputs=instance.hidden_inputs,
+                c_units=instance.c_units,
                 access=self.config.access,
                 loop_guard=self.config.loop_guard,
                 max_tool_output_chars=self.config.max_tool_output_chars,
