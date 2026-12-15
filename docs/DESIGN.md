@@ -195,3 +195,7 @@ third-party closed-source software is in the reward loop.
 - `0.5` — protocol family added: seeded finite-state binary-protocol sessions
   (L0-L4) with guarded transitions, rolling-key actions, encoded constants and an
   encoded flat transition table at L4. Existing family instances are unchanged.
+- `0.6` — decompile L9 added: a stripped multi-translation-unit linked binary
+  (`common.h` + `state.c`/`cipher.c`/`dispatch.c`/`main.c`) with cross-object state,
+  salt/mix-coupled crypto and state stages, an encoded indirect schedule, and inert
+  cross-TU decoys. Existing family instances are unchanged.
