@@ -14,7 +14,7 @@ GENERATORS = [
     pytest.param(keygen_generate, range(7), id="keygen"),
     pytest.param(decompile_generate, range(10), id="decompile"),
     pytest.param(formats_generate, range(6), id="formats"),
-    pytest.param(protocol_generate, range(5), id="protocol"),
+    pytest.param(protocol_generate, range(6), id="protocol"),
     pytest.param(bugfix_generate, [1, 2], id="bugfix"),
 ]
 
@@ -65,7 +65,7 @@ def test_hidden_outputs_are_not_constant(family):
         "keygen": range(7),
         "decompile": range(10),
         "formats": range(6),
-        "protocol": range(5),
+        "protocol": range(6),
     }[family]
     for level in levels:
         for seed in range(30):

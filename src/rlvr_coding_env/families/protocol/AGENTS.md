@@ -3,7 +3,7 @@
 Agent gets a runnable `proto` binary and one example session, implements `simulate(events: list[list[int]])`. Grading via `common/` (see `../common/AGENTS.md`). Return is a JSON dict with `final_state` and per-event integer/`None` outputs.
 
 ## Levels
-L0 C source + `-O0` binary. L1 `-O0` binary only, with guarded transitions. L2 stripped `-O2` plus `key_mix` rolling-key transitions. L3 XOR-encoded constants and opaque predicates. L4 fully XOR-encoded flat transition table plus L3 protections.
+L0 C source + `-O0` binary. L1 `-O0` binary only, with guarded transitions. L2 stripped `-O2` plus `key_mix` rolling-key transitions. L3 XOR-encoded constants and opaque predicates. L4 fully XOR-encoded flat transition table plus L3 protections. L5 multi-translation-unit linked stateful FSM (`common.h`, `actions.c`, `table.c`, `engine.c`, `main.c`) with MAC-coupled outputs, encoded metadata/constants, permuted cross-object action dispatch, inert decoys, and deterministic transition-table re-rolls (up to 64) when hidden sessions are degenerate.
 
 ## Invariants
 - 50 hidden sessions per task, always including empty, one-event, invalid-opcode and 16-event sessions. Reward needs every hidden session correct.

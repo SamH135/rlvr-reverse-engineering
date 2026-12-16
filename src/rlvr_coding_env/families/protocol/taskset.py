@@ -35,6 +35,7 @@ class ProtocolData(vf.TaskData):
     example_events: list[list[int]]
     example_output: str
     hidden_events: list[list[list[int]]]
+    c_units: dict[str, str] = Field(default_factory=dict)
     access: str = "default"
     loop_guard: bool = True
     max_tool_output_chars: int | None = None
@@ -49,22 +50,59 @@ class ProtocolTask(RolloutGuardMixin, vf.Task[ProtocolData]):
             await runtime.write(f"{REPO_ROOT}/{path}", content.encode("utf-8"))
         await runtime.run(["rm", "-rf", "/tmp/protocol-build"], {})
         await runtime.run(["mkdir", "-p", "/tmp/protocol-build"], {})
-        await runtime.write(
-            "/tmp/protocol-build/proto.c", self.data.c_source.encode("utf-8")
-        )
-        optimization = "-O0" if self.data.level <= 1 else "-O2"
-        gcc_command = [
-            "gcc",
-            optimization,
-            "/tmp/protocol-build/proto.c",
-            "-o",
-            "/tmp/protocol-build/proto",
-        ]
-        if self.data.access == "blackbox":
-            gcc_command.insert(1, "-static")
-        compiled = await runtime.run(gcc_command, {})
-        if compiled.exit_code:
-            raise RuntimeError("could not compile the protocol program")
+        if self.data.c_units:
+            for name, content in self.data.c_units.items():
+                await runtime.write(f"/tmp/protocol-build/{name}", content.encode("utf-8"))
+            obj_files = []
+            for name in sorted(
+                name for name in self.data.c_units if name.endswith(".c")
+            ):
+                obj = f"/tmp/protocol-build/{name[:-2]}.o"
+                compiled = await runtime.run(
+                    [
+                        "gcc",
+                        "-O2",
+                        "-fno-inline",
+                        "-Wall",
+                        "-Wextra",
+                        "-Werror",
+                        "-c",
+                        f"/tmp/protocol-build/{name}",
+                        "-o",
+                        obj,
+                    ],
+                    {},
+                )
+                if compiled.exit_code:
+                    raise RuntimeError(f"could not compile protocol unit {name}")
+                obj_files.append(obj)
+            link_cmd = [
+                "gcc",
+                *(["-static"] if self.data.access == "blackbox" else []),
+                *obj_files,
+                "-o",
+                "/tmp/protocol-build/proto",
+            ]
+            linked = await runtime.run(link_cmd, {})
+            if linked.exit_code:
+                raise RuntimeError("could not link the protocol program")
+        else:
+            await runtime.write(
+                "/tmp/protocol-build/proto.c", self.data.c_source.encode("utf-8")
+            )
+            optimization = "-O0" if self.data.level <= 1 else "-O2"
+            gcc_command = [
+                "gcc",
+                optimization,
+                "/tmp/protocol-build/proto.c",
+                "-o",
+                "/tmp/protocol-build/proto",
+            ]
+            if self.data.access == "blackbox":
+                gcc_command.insert(1, "-static")
+            compiled = await runtime.run(gcc_command, {})
+            if compiled.exit_code:
+                raise RuntimeError("could not compile the protocol program")
         if self.data.level >= 2:
             stripped = await runtime.run(["strip", "/tmp/protocol-build/proto"], {})
             if stripped.exit_code:
@@ -208,7 +246,7 @@ class ProtocolTasksetConfig(vf.TasksetConfig):
     num_tasks: int = Field(20, ge=1)
     seed_offset: int = 0
     split: Literal["train", "eval"] = "train"
-    level: int = Field(0, ge=0, le=4)
+    level: int = Field(0, ge=0, le=5)
     access: Literal["default", "blackbox", "static"] = "default"
     loop_guard: bool = True
     max_tool_output_chars: int | None = Field(None, ge=200)
@@ -278,6 +316,7 @@ class ProtocolTaskset(vf.Taskset[ProtocolTask, ProtocolTasksetConfig]):
                 example_events=instance.example_events,
                 example_output=instance.example_output,
                 hidden_events=instance.hidden_events,
+                c_units=instance.c_units,
                 access=self.config.access,
                 loop_guard=self.config.loop_guard,
                 max_tool_output_chars=self.config.max_tool_output_chars,
