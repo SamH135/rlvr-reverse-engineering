@@ -30,7 +30,7 @@ LEVELS = {
     "keygen": range(7),
     "decompile": range(10),
     "formats": range(6),
-    "protocol": range(5),
+    "protocol": range(6),
 }
 REPORT_PATH = Path(__file__).with_name("REPORT.md")
 MAX_FAILURE_DETAILS = 5
@@ -413,13 +413,16 @@ def _check_protocol(result: TaskResult, directory: Path) -> None:
         instance.reference_source, "<seed-sweep-protocol-reference>"
     )["simulate"]
     binary = directory / "proto"
-    optimization = "-O0" if result.level <= 1 else "-O2"
-    _compile(
-        instance.c_source,
-        binary,
-        optimization,
-        strip_binary=result.level >= 2,
-    )
+    if instance.c_units:
+        _compile_units(instance.c_units, binary, strip_binary=True)
+    else:
+        optimization = "-O0" if result.level <= 1 else "-O2"
+        _compile(
+            instance.c_source,
+            binary,
+            optimization,
+            strip_binary=result.level >= 2,
+        )
     result.disasm_lines = _disasm_lines(binary)
 
     sessions = [instance.example_events, *hidden]

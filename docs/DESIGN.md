@@ -199,3 +199,9 @@ third-party closed-source software is in the reward loop.
   (`common.h` + `state.c`/`cipher.c`/`dispatch.c`/`main.c`) with cross-object state,
   salt/mix-coupled crypto and state stages, an encoded indirect schedule, and inert
   cross-TU decoys. Existing family instances are unchanged.
+- `0.6.1` — protocol L5 added: a stripped multi-translation-unit linked stateful
+  FSM (`common.h` + `actions.c`/`table.c`/`engine.c`/`main.c`) with MAC-coupled
+  outputs, action dispatch through a permuted cross-TU table, XOR-encoded metadata
+  and constants, and inert decoys. L5 transition tables are deterministically
+  re-rolled (up to 64 attempts) when hidden sessions are degenerate. Existing
+  family instances are unchanged.

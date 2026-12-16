@@ -2,7 +2,7 @@
 
 Host-side generated-program checks; no Docker runtime or model was used.
 Train seeds: 0–99; eval seeds: 1,000,000–1,000,019. Each family/level cell covers 120 tasks.
-Sweep runtime: 2m 38.4s (158.4s).
+Sweep runtime: 4m 6.4s (246.4s).
 
 | Family | Level | Tasks checked | Failed tasks | Median `objdump -d` lines |
 | --- | ---: | ---: | ---: | ---: |
@@ -22,6 +22,7 @@ Sweep runtime: 2m 38.4s (158.4s).
 | decompile | 6 | 120 | 0 | 271 |
 | decompile | 7 | 120 | 0 | 571 |
 | decompile | 8 | 120 | 0 | 588 |
+| decompile | 9 | 120 | 0 | 813 |
 | formats | 0 | 120 | 0 | 879 |
 | formats | 1 | 120 | 0 | 895 |
 | formats | 2 | 120 | 0 | 511 |
@@ -33,6 +34,7 @@ Sweep runtime: 2m 38.4s (158.4s).
 | protocol | 2 | 120 | 0 | 390 |
 | protocol | 3 | 120 | 0 | 406 |
 | protocol | 4 | 120 | 0 | 414 |
+| protocol | 5 | 120 | 0 | 576 |
 
 Failures count tasks with one or more failed checks. Keygen L0 has no provided binary, so its disassembly count is n/a.
 

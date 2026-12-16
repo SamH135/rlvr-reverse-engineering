@@ -221,6 +221,7 @@ def _family_case(family: str, level: int):
         ("formats", 5),
         ("protocol", 0),
         ("protocol", 4),
+        ("protocol", 5),
     ],
 )
 def test_gate1_equivalent_alternate_gold_scores_full(tmp_path, family, level):
@@ -376,6 +377,7 @@ def _loaded_task(family: str, level: int):
         ("formats", 5, "/tmp/formats-build"),
         ("protocol", 0, "/tmp/protocol-build"),
         ("protocol", 4, "/tmp/protocol-build"),
+        ("protocol", 5, "/tmp/protocol-build"),
         ("bugfix", 1, None),
     ],
 )

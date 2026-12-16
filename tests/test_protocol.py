@@ -7,6 +7,10 @@ import subprocess
 import pytest
 
 from rlvr_coding_env.families.protocol.generator import canonical_json, generate
+from rlvr_coding_env.families.protocol.taskset import (
+    ProtocolTaskset,
+    ProtocolTasksetConfig,
+)
 
 
 def _reference(source: str):
@@ -16,19 +20,50 @@ def _reference(source: str):
 
 
 def _compile(instance, binary):
-    source = binary.with_suffix(".c")
-    source.write_text(instance.c_source, encoding="utf-8")
-    subprocess.run(
-        [
-            "gcc",
-            "-O0" if instance.level <= 1 else "-O2",
-            str(source),
-            "-o",
-            str(binary),
-        ],
-        check=True,
-        capture_output=True,
-    )
+    if instance.c_units:
+        build = binary.parent / f"{binary.name}-units"
+        build.mkdir()
+        for name, content in instance.c_units.items():
+            (build / name).write_text(content, encoding="utf-8")
+        objects = []
+        for name in sorted(name for name in instance.c_units if name.endswith(".c")):
+            obj = build / f"{name[:-2]}.o"
+            subprocess.run(
+                [
+                    "gcc",
+                    "-O2",
+                    "-fno-inline",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-c",
+                    str(build / name),
+                    "-o",
+                    str(obj),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            objects.append(str(obj))
+        subprocess.run(
+            ["gcc", *objects, "-o", str(binary)],
+            check=True,
+            capture_output=True,
+        )
+    else:
+        source = binary.with_suffix(".c")
+        source.write_text(instance.c_source, encoding="utf-8")
+        subprocess.run(
+            [
+                "gcc",
+                "-O0" if instance.level <= 1 else "-O2",
+                str(source),
+                "-o",
+                str(binary),
+            ],
+            check=True,
+            capture_output=True,
+        )
     if instance.level >= 2:
         subprocess.run(["strip", str(binary)], check=True, capture_output=True)
 
@@ -37,7 +72,7 @@ def _cli_args(events):
     return [f"{op}:{arg}" for op, arg in events]
 
 
-@pytest.mark.parametrize("level", range(5))
+@pytest.mark.parametrize("level", range(6))
 def test_generation_is_deterministic_and_hidden_sessions_match_reference(level: int):
     for seed in range(20):
         instance = generate(seed, level)
@@ -76,7 +111,7 @@ def test_generation_is_deterministic_and_hidden_sessions_match_reference(level: 
     shutil.which("gcc") is None or shutil.which("strip") is None,
     reason="host gcc or strip is unavailable",
 )
-@pytest.mark.parametrize("level", range(5))
+@pytest.mark.parametrize("level", range(6))
 def test_reference_and_compiled_program_match_on_100_sessions_per_seed(
     tmp_path, level: int
 ):
@@ -112,7 +147,7 @@ def test_reference_and_compiled_program_match_on_100_sessions_per_seed(
 
 
 @pytest.mark.skipif(shutil.which("gcc") is None, reason="host gcc is unavailable")
-@pytest.mark.parametrize("level", (3, 4))
+@pytest.mark.parametrize("level", (3, 4, 5))
 def test_encoded_level_binary_does_not_contain_raw_constants(tmp_path, level):
     instance = generate(0, level)
     binary = tmp_path / f"proto-{level}"
@@ -123,3 +158,44 @@ def test_encoded_level_binary_does_not_contain_raw_constants(tmp_path, level):
         and struct.pack(">I", value) not in program
         for value in instance.raw_constants
     )
+
+
+def test_l5_multi_tu_shape_and_concatenation():
+    instance = generate(0, 5)
+    assert set(instance.c_units) == {
+        "common.h",
+        "actions.c",
+        "table.c",
+        "engine.c",
+        "main.c",
+    }
+    assert instance.c_source == "\n\n".join(
+        f"/* === {name} === */\n{instance.c_units[name]}"
+        for name in sorted(instance.c_units)
+    )
+    assert len(instance.raw_constants) > 6
+    assert instance.files == {}
+    assert instance.expected_files == ["proto"]
+    reference = _reference(instance.reference_source)
+    assert canonical_json(reference(instance.example_events)) == instance.example_output
+
+
+def test_l5_taskset_loads_multi_tu_data():
+    task = ProtocolTaskset(ProtocolTasksetConfig(num_tasks=1, level=5)).load()[0]
+    assert task.data.level == 5
+    assert set(task.data.c_units) == {
+        "common.h",
+        "actions.c",
+        "table.c",
+        "engine.c",
+        "main.c",
+    }
+
+
+def test_l5_seed70_hidden_final_states_are_not_degenerate():
+    instance = generate(70, 5)
+    reference = _reference(instance.reference_source)
+    final_states = {
+        reference(events)["final_state"] for events in instance.hidden_events
+    }
+    assert len(final_states) > 1
