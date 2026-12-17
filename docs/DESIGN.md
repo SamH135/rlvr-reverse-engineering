@@ -49,7 +49,7 @@ generator that wrote the binary. The candidate's runner only reports raw outputs
 - **Detail:** results are nonce-bound and size-limited; comparison is on canonical JSON
   (sorted keys, compact separators) so `True` vs `1` and `1.0` vs `1` don't pass.
 
-## 5. Difficulty ladders (L0–L4, plus keygen/decompile L5–L6) and a calibration family
+## 5. Difficulty ladders and a calibration family
 
 Each RE family climbs from source code to stripped `-O2` binaries to control-flow
 flattening, opaque predicates and encoded constants. `bugfix` is a source-level warm-up.
@@ -65,6 +65,8 @@ just spotting dead code. Notably, decoys alone did not reduce deepseek-flash's
 solve rate (10/10 at L7 vs 10/10 at L5, +2.6 mean bash turns;
 `baselines/results_v0.3.2_l7.json`): agents proved the decoys inert from a
 never-read global, so decoys only matter when disassembly is available.
+`formats` extends to L5 (polymorphic TLV), `protocol` runs L0–L5
+(multi-TU FSM at L5), and `decompile` extends to L9 (multi-TU linked binary).
 
 - **Why:** GRPO only learns from task groups where the model sometimes succeeds
   (the learnable band). A ladder lets the same family supply signal to weak and strong
@@ -105,8 +107,10 @@ rewriting function code objects.
   without any reverse engineering.
 - **Trade-off:** a pure-Python x86 emulator under 16 KiB is still possible. That is
   treated as legitimate RE work, not a hack.
-- **Rejected for now:** a runnable-but-unreadable binary (root-owned daemon, as in
-  programbench-env). Stronger, but needs a non-root agent user, which isn't verified.
+- **Execute-only ablation:** a runnable-but-unreadable binary (`--taskset.access blackbox`,
+  root-owned `0111` static binary with non-root `agent` user) was later added as an
+  opt-in ablation for decompile, formats, and protocol (L2+) to separate oracle probing
+  from disassembly.
 
 ## 9. Adversarial QC as committed, rerunnable code
 

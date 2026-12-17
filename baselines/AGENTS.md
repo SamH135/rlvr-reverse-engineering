@@ -1,7 +1,8 @@
 # baselines: model runs and recorded results
 
-- `run_gemini_re.sh`: env `OUT_DIR` (default `baselines/logs`), `N` (default 3), `LITELLM_KEY` (required). Levels 0/2/4 for keygen, decompile, formats via a LiteLLM proxy at `localhost:4000`. Aborts if all `N` episodes are provider errors.
-- `run_qwen_re.sh`: Ollama at `localhost:11434`, L0 only, `MODEL` default `qwen3:1.7b`.
+- `scripts/run_gemini_re.sh`: env `OUT_DIR` (default `baselines/logs`), `N` (default 3), `LITELLM_KEY` (required). Levels 0/2/4 for keygen, decompile, formats via a LiteLLM proxy at `localhost:4000`. Aborts if all `N` episodes are provider errors.
+- `scripts/run_qwen_re.sh`: Ollama at `localhost:11434`, L0 only, `MODEL` default `qwen3:1.7b`.
+- Ad-hoc `.sh` scripts live in `baselines/scripts/` and are run from the repo root.
 - `results.json`: hand-recorded results and provider notes, not script output. `logs/` is gitignored.
 - `view_trace.py`: prints readable episode transcripts from `outputs/*/traces.jsonl` (commands, tool output, verdict line). `-i N` picks one episode; `--full`, `--reasoning` widen output.
 - `summarize.py`: aggregates episodes into solved/completed/attempted/provider- and harness-error counts plus tokens and ~cost. Counting definitions live in its docstring; edit `PRICES` before quoting costs.

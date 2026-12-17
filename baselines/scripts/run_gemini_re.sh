@@ -1,7 +1,7 @@
 #!/bin/sh
 # Gemini Flash-Lite baseline: 3 tasks x levels 0/2/4 per RE family, sequential.
 # Provider-error episodes are excluded later; abort only if a whole run is provider errors (quota gone).
-# Usage: run_gemini_re.sh [skip...]   e.g. run_gemini_re.sh keygen:0
+# Usage: sh baselines/scripts/run_gemini_re.sh [skip...]   e.g. sh baselines/scripts/run_gemini_re.sh keygen:0
 OUT_DIR=${OUT_DIR:-baselines/logs}
 N=${N:-3}
 : "${LITELLM_KEY:?set LITELLM_KEY}"

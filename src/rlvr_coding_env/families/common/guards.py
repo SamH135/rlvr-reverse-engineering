@@ -1,5 +1,7 @@
 """Shared rollout guards for repeated tool loops and oversized tool output."""
 
+from typing import Any
+
 import verifiers.v1 as vf
 
 DEFAULT_TASK_TIMEOUT = vf.TaskTimeout(
@@ -13,7 +15,7 @@ LOOP_NUDGE = "\n[note: you are repeating the same command. If your deliverable i
 
 
 def _tool_calls(messages) -> list[tuple[str, str]]:
-    calls = []
+    calls: list[tuple[str, str]] = []
     for msg in messages:
         if isinstance(msg, vf.AssistantMessage):
             calls.extend((tc.name, tc.arguments) for tc in msg.tool_calls or ())
@@ -45,6 +47,8 @@ def _is_stuck_loop(calls: list[tuple[str, str]]) -> bool:
 
 
 class RolloutGuardMixin:
+    data: Any
+
     @vf.intercept
     async def guard_tool_output(self, request: vf.Request) -> vf.Request | None:
         if (

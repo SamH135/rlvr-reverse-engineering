@@ -6,6 +6,7 @@ import hashlib
 import random
 import string
 from dataclasses import dataclass
+from typing import Any
 
 MASK = 0xFFFFFFFF
 OPS_PER_LEVEL = {0: 2, 1: 1, 2: 3, 3: 4, 4: 4, 5: 8, 6: 8}
@@ -40,7 +41,7 @@ def _parameters(seed: int, level: int):
     rng = random.Random(seed)
     initial = rng.getrandbits(32)
     table = [rng.getrandbits(32) for _ in range(16)]
-    operations = []
+    operations: list[KeygenOp] = []
     for _ in range(OPS_PER_LEVEL[level]):
         kind = rng.choice(("rotl_xor", "mul_add", "table", "shift_add"))
         # Adjacent "table" ops are h ^= T(c,i) twice: they cancel to a constant.
@@ -438,7 +439,7 @@ def generate(seed: int, level: int) -> KeygenInstance:
     )
     name_rng = random.Random(seed ^ 0xA54FF53A)
     example_name = _new_name(name_rng)
-    hidden_names = []
+    hidden_names: list[str] = []
     while len(hidden_names) < 50:
         name = _new_name(name_rng)
         if name != example_name and name not in hidden_names:
@@ -461,7 +462,7 @@ def generate(seed: int, level: int) -> KeygenInstance:
         path: hashlib.sha256(content.encode()).hexdigest()
         for path, content in files.items()
     }
-    namespace: dict[str, object] = {}
+    namespace: dict[str, Any] = {}
     exec(compile(reference_source, "<trusted-keygen-reference>", "exec"), namespace)  # noqa: S102
     serial = namespace["serial"]
     return KeygenInstance(

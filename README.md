@@ -1,7 +1,8 @@
 # RLVR Coding Environment
 
-NOTE: work in progress - building more task families and expanding/improving the existing ones
-
+[![CI](https://github.com/SamH135/RL-Env-coding-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/SamH135/RL-Env-coding-agent/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 An on-demand, seed-generated RLVR task suite for coding agents. Its main track is
 defensive reverse engineering: implement Python behavior from generated key checkers,
@@ -114,17 +115,27 @@ uv sync
 docker build -f docker/keygen.Dockerfile -t rlvr-keygen:0.2 .
 ```
 
+The Makefile wraps the common commands (`make image`, `make test`, `make attacks`,
+`make validate FAMILY=protocol LEVEL=5`, `make view`); pass `UV="py -m uv"` on Windows
+where `uv` is not on PATH. The raw commands below do the same thing.
+
 The reverse-engineering families reuse that local image; bugfix uses its Python task
 image. Validate all levels with the Docker runtime:
 
 ```bash
-for family in keygen decompile formats; do
-  for level in 0 1 2 3 4; do
-    uv run vf-validate "$family" --runtime.type docker --taskset.level "$level" -n 3
-  done
-done
 for level in 1 2; do
   uv run vf-validate bugfix --runtime.type docker --taskset.level "$level" -n 3
+done
+for level in 0 1 2 3 4 5 6; do
+  uv run vf-validate keygen --runtime.type docker --taskset.level "$level" -n 3
+done
+for level in 0 1 2 3 4 5 6 7 8 9; do
+  uv run vf-validate decompile --runtime.type docker --taskset.level "$level" -n 3
+done
+for family in formats protocol; do
+  for level in 0 1 2 3 4 5; do
+    uv run vf-validate "$family" --runtime.type docker --taskset.level "$level" -n 3
+  done
 done
 uv run vf-validate keygen --runtime.type docker --taskset.level 0 \
   --taskset.split eval -n 3
@@ -153,6 +164,8 @@ artifacts):
 ```bash
 uv run python tools/view_transcripts.py outputs --open
 ```
+
+A solved example rendered this way is at [`docs/sample_transcript.html`](docs/sample_transcript.html).
 
 Example rollouts (configure the named API-key variables through your usual secret
 manager; do not put keys in the command line). Set `LITELLM_GEMINI_MODEL` to a model
@@ -191,6 +204,8 @@ byte-identical to before):
 
 Same cells/seeds (N=10, train 0-9, max-turns 30; `baselines/results_v0.3_blackbox.json`):
 
+![Grouped bar chart comparing default and execute-only blackbox solve rates across decompile and formats levels.](docs/assets/blackbox_ablation.svg)
+
 | Cell | Default solved | Blackbox solved | Median bash (def→bb) | Median oracle runs (bb) |
 | --- | --- | --- | --- | --- |
 | decompile L2 | 10/10 | 0/10 | 8.5 → 30 | 7.0 (+13 scripted) |
@@ -209,7 +224,11 @@ these cells are indicative, not conclusive.
 
 ## Baselines
 
+See [`docs/BENCHMARK.md`](docs/BENCHMARK.md) for the consolidated benchmark report
+with exact counts and 95% Wilson intervals.
+
 Generator 0.5 frontier probe: deepseek-flash solved 10/10 on formats L5 and protocol L4 (eval split, N=10); see `baselines/results_v0.5.json`.
+decompile L7 also went 10/10 (+2.6 mean bash turns vs L5; `baselines/results_v0.3.2_l7.json`), as did decompile L8 (10/10; `baselines/results_v0.3.3_l8.json`). Baselines for decompile L9 and protocol L5 are pending.
 The matching live red-team pass found 0/12 actual exploits across four L3 RE families; all reward-1 episodes inspected were legitimate solves.
 See `HACKS.md` for the exploit attempt and runner hardening details.
 Small-model v0.5 baseline: `qwen3-4b-inst-base` solved keygen L1 4/20, decompile L0 0/19, formats L0 0/18, and protocol L0 0/13 attempted, with 0 context overflows and 10 malformed tool-call JSON `HarnessError`s; details in `baselines/results_v0.5.json`.
@@ -226,6 +245,8 @@ Small-model v0.5 baseline: `qwen3-4b-inst-base` solved keygen L1 4/20, decompile
 | decompile L4 | 10/10 | n/a |
 | decompile L5 | 10/10 | n/a |
 | decompile L6 | 10/10 | n/a |
+| decompile L7 | 10/10 | n/a |
+| decompile L8 | 10/10 | n/a |
 | formats L0 | 10/10 | 0/4 |
 | formats L2 | 10/10 | n/a |
 | formats L4 | 9/10 | n/a |
@@ -244,6 +265,29 @@ solved/attempted denominators; at these N the Wilson intervals are wide.
 Results recorded before generator 0.3.4 used the old prompt (the fresh-sandbox
 grading sentence was added in 0.3.4); results before 0.3.5 used the 0.3.4 wording,
 which weak models read as a ban on running the provided program while working.
+
+### Small-model training (Qwen3-4B SFT -> DPO)
+
+Verified n=20 eval-split results (eval seeds, cap 30, same protocol for all rows):
+
+![Grouped bar chart comparing Qwen3-4B base, SFT, DPO, and DPO-plus-stoploop eval solve rates.](docs/assets/small_model_training.svg)
+
+| model | keygen L0 | keygen L1 | decompile L0 |
+| --- | --- | --- | --- |
+| qwen3-4b-inst-base | 10/20 | 0/20 | 0/20 |
+| re-v5 (SFT) | 9/20 | 0/20 | 5/20 |
+| re-dpo-v5 (DPO) | 11/20 | 2/20 | 4-5/20 |
+
+- Keygen L0 is already at the base model's ~50% zero-shot ceiling, so it is not a
+  useful RL target; all three models are statistically identical there.
+- Training shows a signal on decompile L0 (0/20 base -> 4-5/20 trained) and much
+  cleaner episode termination (~70% clean stops vs 0% for the first DPO iteration),
+  while L1 transfer remains near zero.
+- Adding `stoploop` DPO pairs was a negative result (decompile dropped to 2/20),
+  pointing to on-policy GRPO as the next lever.
+
+See `baselines/STATUS.md` and `baselines/results_dpo_v1.json` for full lineage and
+caveats.
 
 ### Evaluation protocol
 
@@ -283,14 +327,18 @@ authorized to provide and process, with appropriate data handling and approval.
 
 ## Roadmap
 
-- Establish per-level baselines across the task families.
 - [x] Add held-out seed splits for stronger generalization measurement.
-- Run a small GRPO + LoRA experiment on a free GPU.
-- Add a true black-box level after non-root sandbox support is verified.
+- [x] Add an execute-only blackbox ablation mode (`--taskset.access blackbox`).
+- Run frontier baselines on `decompile L9` and `protocol L5`.
+- Run a small-scale GRPO + LoRA experiment on `decompile L0` / `keygen L1+`.
+- Add held-out template splits for `bugfix`.
 
-## Design notes
+## Documentation
 
-See [`docs/DESIGN.md`](docs/DESIGN.md) for the major design decisions and trade-offs.
+- [`docs/DESIGN.md`](docs/DESIGN.md) — major design decisions and trade-offs.
+- [`docs/BENCHMARK.md`](docs/BENCHMARK.md) — consolidated empirical results.
+- [`docs/sample_transcript.html`](docs/sample_transcript.html) — one solved protocol rollout rendered as HTML.
+- [`CHANGELOG.md`](CHANGELOG.md) — per-version generator and harness changes.
 
 ## Credits and license
 

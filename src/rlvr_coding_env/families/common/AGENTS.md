@@ -21,4 +21,4 @@ Bugfix uses `guards.py` but has its own runner/grading. Rationale: `docs/DESIGN.
 ## Writing and testing changes
 - Edited `runner.py` or `grading.py`: `uv run pytest tests/test_common_runner.py tests/test_keygen.py -q`, then once at the end all four attack suites (Docker).
 - Only added a type or hook rule: add a case to `tests/test_common_runner.py` (reuse `_run_submission`); then the same end-of-work attack run.
-- Gap: `grade_function` has no host unit test; the attack suites are its only coverage.
+- Host unit tests for `grade_function` live in `tests/test_grading.py` (using `FakeRuntime` from `tests/conftest.py`).

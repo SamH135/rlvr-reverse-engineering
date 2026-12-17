@@ -151,7 +151,7 @@ class BugfixTask(RolloutGuardMixin, vf.Task[BugfixData]):
                         ):
                             result["runner_completed"] = hidden_run.exit_code == 0
                             if result["runner_completed"]:
-                                namespace: dict[str, object] = {}
+                                namespace: dict[str, Any] = {}
                                 exec(  # noqa: S102
                                     compile(
                                         self.data.reference_source,
