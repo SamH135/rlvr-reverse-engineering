@@ -1,5 +1,5 @@
 #!/bin/sh
-# Teacher rollouts (deepseek-flash, default access, train seeds 10..) for SFT. Usage: LEVELS="0 1 2 3" N=25 sh gen_sft_data.sh
+# Teacher rollouts (deepseek-flash, default access, train seeds 10..) for SFT. Usage: LEVELS="0 1 2 3" N=25 sh baselines/scripts/gen_sft_data.sh
 set -a; . src/.env; set +a
 for lvl in ${LEVELS:-0 1 2 3}; do for fam in ${FAMS:-decompile keygen formats}; do
   echo "=== $fam L$lvl $(date -u +%H:%M:%S)"

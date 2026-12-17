@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import random
-from typing import Literal
+from typing import Any, Literal
 
 import verifiers.v1 as vf
 from pydantic import Field
@@ -25,7 +25,7 @@ from rlvr_coding_env.families.protocol.taskset import (
     ProtocolTasksetConfig,
 )
 
-FAMILIES = {
+FAMILIES: dict[str, tuple[Any, Any]] = {
     "bugfix": (BugfixTaskset, BugfixTasksetConfig),
     "keygen": (KeygenTaskset, KeygenTasksetConfig),
     "decompile": (DecompileTaskset, DecompileTasksetConfig),

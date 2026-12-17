@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="550" viewBox="0 0 980 550" role="img" aria-labelledby="title desc">
+<title id="title">Blackbox ablation: execute-only oracle access</title>
+<desc id="desc">deepseek-flash · N=10/cell · max-turns 30 · same cells and seeds Overall: Default 49/50 (98%) vs Blackbox 5/50 (10%) · source: baselines/results_v0.3_blackbox.json</desc>
+<rect width="100%" height="100%" fill="#ffffff" rx="14"/>
+<text x="490.0" y="34" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="700" fill="#1f2937">Blackbox ablation: execute-only oracle access</text>
+<text x="490.0" y="59" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#64748b">deepseek-flash · N=10/cell · max-turns 30 · same cells and seeds</text>
+<rect x="656.0" y="68" width="12" height="12" rx="2" fill="#2563eb"/>
+<text x="674.0" y="78" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#1f2937">Default</text>
+<rect x="740.4" y="68" width="12" height="12" rx="2" fill="#dc2626"/>
+<text x="758.4" y="78" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#1f2937">Blackbox (execute-only)</text>
+<line x1="76" y1="438.00" x2="952" y2="438.00" stroke="#d9e0e7" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="66" y="442.00" text-anchor="end" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748b">0%</text>
+<line x1="76" y1="371.20" x2="952" y2="371.20" stroke="#d9e0e7" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="66" y="375.20" text-anchor="end" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748b">20%</text>
+<line x1="76" y1="304.40" x2="952" y2="304.40" stroke="#d9e0e7" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="66" y="308.40" text-anchor="end" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748b">40%</text>
+<line x1="76" y1="237.60" x2="952" y2="237.60" stroke="#d9e0e7" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="66" y="241.60" text-anchor="end" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748b">60%</text>
+<line x1="76" y1="170.80" x2="952" y2="170.80" stroke="#d9e0e7" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="66" y="174.80" text-anchor="end" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748b">80%</text>
+<line x1="76" y1="104.00" x2="952" y2="104.00" stroke="#d9e0e7" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="66" y="108.00" text-anchor="end" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748b">100%</text>
+<line x1="76" y1="438" x2="952" y2="438" stroke="#94a3b8" stroke-width="1.4" shape-rendering="crispEdges"/>
+<text x="34" y="271.0" transform="rotate(-90 34 271.0)" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" fill="#64748b">solve rate</text>
+<rect x="118.10" y="104.00" width="40.50" height="334.00" rx="3" fill="#2563eb"/>
+<text x="138.35" y="97.00" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">100%</text>
+<line x1="168.60" y1="437" x2="209.10" y2="437" stroke="#dc2626" stroke-width="3" shape-rendering="crispEdges"/>
+<text x="188.85" y="428.00" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">0%</text>
+<text x="163.60" y="466" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#1f2937">decompile L2</text>
+<rect x="293.30" y="104.00" width="40.50" height="334.00" rx="3" fill="#2563eb"/>
+<text x="313.55" y="97.00" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">100%</text>
+<line x1="343.80" y1="437" x2="384.30" y2="437" stroke="#dc2626" stroke-width="3" shape-rendering="crispEdges"/>
+<text x="364.05" y="428.00" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">0%</text>
+<text x="338.80" y="466" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#1f2937">decompile L4</text>
+<rect x="468.50" y="104.00" width="40.50" height="334.00" rx="3" fill="#2563eb"/>
+<text x="488.75" y="97.00" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">100%</text>
+<line x1="519.00" y1="437" x2="559.50" y2="437" stroke="#dc2626" stroke-width="3" shape-rendering="crispEdges"/>
+<text x="539.25" y="428.00" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">0%</text>
+<text x="514.00" y="466" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#1f2937">decompile L6</text>
+<rect x="643.70" y="104.00" width="40.50" height="334.00" rx="3" fill="#2563eb"/>
+<text x="663.95" y="97.00" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">100%</text>
+<rect x="694.20" y="271.00" width="40.50" height="167.00" rx="3" fill="#dc2626"/>
+<text x="714.45" y="264.00" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">50%</text>
+<text x="689.20" y="466" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#1f2937">formats L2</text>
+<rect x="818.90" y="137.40" width="40.50" height="300.60" rx="3" fill="#2563eb"/>
+<text x="839.15" y="130.40" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">90%</text>
+<line x1="869.40" y1="437" x2="909.90" y2="437" stroke="#dc2626" stroke-width="3" shape-rendering="crispEdges"/>
+<text x="889.65" y="428.00" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="650" fill="#1f2937">0%</text>
+<text x="864.40" y="466" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#1f2937">formats L4</text>
+<text x="490.0" y="528" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748b">Overall: Default 49/50 (98%) vs Blackbox 5/50 (10%) · source: baselines/results_v0.3_blackbox.json</text>
+</svg>

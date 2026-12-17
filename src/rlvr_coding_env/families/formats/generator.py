@@ -7,6 +7,7 @@ import json
 import random
 import string
 from dataclasses import dataclass
+from typing import Any, Literal
 
 from rlvr_coding_env.families.decompile.generator import (
     c_constant_expression,
@@ -54,7 +55,7 @@ STRING_ALPHABET = string.ascii_letters + string.digits + " -_"
 class Field:
     name: str
     kind: str
-    endian: str = "little"
+    endian: Literal["little", "big"] = "little"
     optional: bool = False
 
 
@@ -72,7 +73,7 @@ class FormatsInstance:
     hidden_files: list[bytes]
     valid_count: int
     raw_constants: list[int]
-    format_spec: dict[str, object]
+    format_spec: dict[str, Any]
 
 
 def canonical_json(value: object) -> str:
@@ -92,7 +93,7 @@ def _int_width(kind: str) -> int:
     return {"u8": 1, "u16": 2, "u32": 4}[kind]
 
 
-def _checksum(data: bytes, kind: str, modulus: int) -> int:
+def _checksum(data: bytes | bytearray, kind: str, modulus: int) -> int:
     if kind == "sum32":
         return sum(data) & MASK
     if kind == "xor32":
@@ -292,7 +293,7 @@ def _c_reader_source(
     magic: bytes,
     version: int,
     count_width: int,
-    count_endian: str,
+    count_endian: Literal["little", "big"],
     header_fields: list[Field],
     record_fields: list[Field],
     flags_index: int,
@@ -790,7 +791,7 @@ def _make_valid_file(
     magic: bytes,
     version: int,
     count_width: int,
-    count_endian: str,
+    count_endian: Literal["little", "big"],
     header_fields: list[Field],
     record_fields: list[Field],
     optional_mask: int,
@@ -816,6 +817,7 @@ def _make_valid_file(
     plain.extend(record_count.to_bytes(count_width, count_endian))
     offsets: dict[tuple[object, ...], tuple[int, int]] = {}
     for field in header_fields:
+        value: int | str
         if field.name == "flags" and level >= 3:
             value = rng.getrandbits(8)
             if optional_enabled:
@@ -887,7 +889,7 @@ def _make_valid_file(
         rolling_a,
         rolling_c,
     )
-    reference = {"header": header, "records": records}
+    reference: dict[str, object] = {"header": header, "records": records}
     return completed, reference, bytes(plain), record_start, offsets
 
 
@@ -909,7 +911,7 @@ def _make_fields(rng: random.Random, level: int) -> tuple[list[Field], list[Fiel
     if level >= 3:
         kinds = (*kinds, "varint")
 
-    def endian() -> str:
+    def endian() -> Literal["little", "big"]:
         return rng.choice(("little", "big")) if level >= 1 else "little"
 
     header_names: list[str] = []
@@ -961,7 +963,9 @@ def generate(seed: int, level: int) -> FormatsInstance:
     magic = bytes(rng.getrandbits(8) for _ in range(4))
     version = rng.randint(1, 255)
     count_width = rng.choice((2, 4))
-    count_endian = rng.choice(("little", "big")) if level >= 1 else "little"
+    count_endian: Literal["little", "big"] = (
+        rng.choice(("little", "big")) if level >= 1 else "little"
+    )
     header_fields, record_fields = _make_fields(rng, level)
     flags_index = next(
         (index for index, field in enumerate(header_fields) if field.name == "flags"),

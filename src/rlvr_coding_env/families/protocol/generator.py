@@ -99,7 +99,7 @@ def _simulate_events(
     initial_acc: int,
     initial_key: int,
     key_mul: int,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     state = 0
     acc = initial_acc
     key = initial_key
@@ -210,7 +210,7 @@ def _emit_c_source(
     def constant(value: int) -> str:
         return c_constant_expression(value, decode_key if encoded else None)
 
-    normalized = []
+    normalized: list[dict[str, int | str]] = []
     for entry in transitions:
         if entry is None:
             normalized.append(
@@ -490,7 +490,7 @@ def _simulate_l5(
     key_mul: int,
     mac_delta: int,
     mac_mul: int,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     state = 0
     acc = initial_acc
     key = initial_key
@@ -989,7 +989,7 @@ def _build_l5(seed: int) -> dict[str, Any]:
         def simulate(
             events: list[list[int]],
             table: dict[tuple[int, int], dict[str, int | str]] = transitions_by_opcode,
-        ) -> dict[str, object]:
+        ) -> dict[str, Any]:
             return _simulate_l5(
                 events,
                 table,

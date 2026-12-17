@@ -1,5 +1,5 @@
 #!/bin/sh
-# OpenRouter candidate-teacher pilot on train seeds. Usage: MODELS="a/b c/d" FAM=decompile LEVEL=0 N=3 sh run_or_pilot.sh
+# OpenRouter candidate-teacher pilot on train seeds. Usage: MODELS="a/b c/d" FAM=decompile LEVEL=0 N=3 sh baselines/scripts/run_or_pilot.sh
 set -a; . src/.env; set +a
 for m in ${MODELS}; do
   echo "=== $m ${FAM:-decompile} L${LEVEL:-0} $(date -u +%H:%M:%S)"

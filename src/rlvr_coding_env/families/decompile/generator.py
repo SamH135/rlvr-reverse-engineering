@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import random
 from dataclasses import dataclass, field
+from typing import Any
 
 MASK = 0xFFFFFFFF
 STAGES_PER_LEVEL = {0: 1, 1: 2, 2: 3, 3: 4, 4: 4, 5: 8, 6: 6, 7: 8, 8: 6, 9: 6}
@@ -1367,7 +1368,8 @@ def _l9_c_units(
     key: int,
 ) -> dict[str, str]:
     table_entries, schedule, _logical_items = _l9_layout(rng, stages)
-    tags = tuple(rng.sample(DECOY_TAGS, 2))
+    tag_a, tag_b = rng.sample(DECOY_TAGS, 2)
+    tags = (tag_a, tag_b)
     return {
         "common.h": _l9_common_h(salt_rot, key),
         "state.c": _l9_state_c(
@@ -1393,7 +1395,7 @@ def _generate_l9(seed: int) -> DecompileInstance:
     initial = _word(rng)
     salt_init = _word(rng)
     round_key_init = _word(rng)
-    mix_init = tuple(_word(rng) for _ in range(4))
+    mix_init = (_word(rng), _word(rng), _word(rng), _word(rng))
     final_a = rng.randint(1, 31)
     multiplier = _word(rng) | 1
     final_b = rng.randint(1, 31)
@@ -1423,7 +1425,7 @@ def _generate_l9(seed: int) -> DecompileInstance:
             final_b,
             salt_rot,
         )
-        namespace: dict[str, object] = {}
+        namespace: dict[str, Any] = {}
         exec(  # noqa: S102
             compile(reference_source, "<trusted-decompile-l9-reference>", "exec"),
             namespace,
@@ -1512,7 +1514,7 @@ def generate(seed: int, level: int) -> DecompileInstance:
         reference_source = _reference_source(
             initial, stages, final_a, multiplier, final_b, rng_level
         )
-        namespace: dict[str, object] = {}
+        namespace: dict[str, Any] = {}
         exec(  # noqa: S102
             compile(reference_source, "<trusted-decompile-reference>", "exec"),
             namespace,

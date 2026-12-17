@@ -186,7 +186,7 @@ class DecompileTask(RolloutGuardMixin, vf.Task[DecompileData]):
             return result
 
     async def _compute_grading(self, runtime: vf.Runtime) -> dict[str, Any]:
-        namespace: dict[str, object] = {}
+        namespace: dict[str, Any] = {}
         exec(  # noqa: S102
             compile(
                 self.data.reference_source,

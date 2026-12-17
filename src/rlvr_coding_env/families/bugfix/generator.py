@@ -6,6 +6,7 @@ import hashlib
 import json
 import random
 from dataclasses import dataclass
+from typing import Any
 
 from rlvr_coding_env.families.bugfix.templates import TEMPLATES, FunctionTemplate
 
@@ -54,7 +55,7 @@ def _render(
 
 
 def _call(source: str, function_name: str, args: list[object]) -> object:
-    namespace: dict[str, object] = {}
+    namespace: dict[str, Any] = {}
     exec(compile(source, "<generated-function>", "exec"), namespace)  # noqa: S102
     return namespace[function_name](*args)
 

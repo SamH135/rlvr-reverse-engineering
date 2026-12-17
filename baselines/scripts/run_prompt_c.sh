@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prompt arm C: 0.3.5 task prompt + workflow system prompt (baselines/prompt_c.txt). Usage: MODE=local|or MODEL=... N=5 sh run_prompt_c.sh
+# Prompt arm C: 0.3.5 task prompt + workflow system prompt (baselines/prompt_c.txt). Usage: MODE=local|or MODEL=... N=5 sh baselines/scripts/run_prompt_c.sh
 if [ "$MODE" = "or" ]; then
   set -a; . src/.env; set +a
   uv run vf-run ${FAM:-decompile} -n ${N:-3} -r 1 -c 1 -m $MODEL --client.base-url https://openrouter.ai/api/v1 --client.api-key-var OPENROUTER_API_KEY \
