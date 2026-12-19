@@ -1,7 +1,8 @@
 # tools: dev utilities
 
 Transcript viewer: `view_transcripts.py`. Data builders: `build_sft.py`
-(`--glob` selects the trace dirs; default is deepseek teacher runs),
+(`--glob` selects the trace dirs; default is deepseek teacher runs; drops
+stale-generator prompts unless `--allow-stale-prompts` is passed),
 `build_dpo.py`, `find_recovery.py`, `rewrite_sft_prompts.py`, `synth_dpo.py`,
 `synth_recovery.py`, `watch_runs.py`, `truncate_stop.py` (replays keygen L0
 solve-then-loop episodes in Docker, cuts after the first verified-solve +

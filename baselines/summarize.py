@@ -7,11 +7,13 @@ Usage:
 Counting definitions (numbers here are publishable — read before quoting):
 - episode: one line of traces.jsonl.
 - infra errors (NOT agent failures, DESIGN decision 11): stop_condition is
-  "provider_error", "harness_error" or "sandbox_error", or a recorded error has
-  "provider", "harness" or "sandbox" in its type. Shown split as prov_err /
-  harness_err (sandbox failures count under harness_err). A harness_error can in
-  principle reflect agent output the harness could not parse; observed cases
-  were a provider/tooling crash after 1 step or a dead runtime (exit 137).
+  "provider_error", "harness_error", "sandbox_error", "setup_timeout",
+  "finalize_timeout" or "scoring_timeout", or a recorded error has "provider",
+  "harness" or "sandbox" in its type ("agent_timeout" remains attempted). Shown
+  split as prov_err / harness_err (sandbox and non-agent stage timeouts count
+  under harness_err). A harness_error can in principle reflect agent output the
+  harness could not parse; observed cases were a provider/tooling crash after 1
+  step or a dead runtime (exit 137).
 - ctx overflow: a provider 400 saying the request exceeds the context window
   (local 8k models). Counted as attempted and not solved (the agent's own transcript
   outgrew a fixed limit), not as an infra error; shown in its own `ctx` column.
@@ -37,7 +39,7 @@ PRICES = {  # USD per 1M tokens (input, output) — verify before publishing
     "gemini-3.1-flash-lite": (0.0, 0.0),
 }
 
-_INFRA_STOPS = {"provider_error", "harness_error", "sandbox_error"}
+_INFRA_TIMEOUT_STOPS = {"setup_timeout", "finalize_timeout", "scoring_timeout"}
 _CTX_RE = re.compile(r"exceeds the available context|maximum context length", re.IGNORECASE)
 
 
@@ -56,6 +58,8 @@ def _infra_kind(ep: dict, tr: dict) -> str | None:
     ).lower()
     if stop == "provider_error" or "provider" in types:
         return "provider_error"
+    if stop in _INFRA_TIMEOUT_STOPS:
+        return "harness_error"
     if stop == "harness_error" or "harness" in types:
         return "harness_error"
     if stop == "sandbox_error" or "sandbox" in types:

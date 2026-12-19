@@ -95,3 +95,25 @@ def test_absolute_path_oracle():
 def test_no_disasm_no_oracle():
     c = classify_command("cat > keygen.py <<'EOF'\nprint(1)\nEOF")
     assert not (c["disasm"] or c["oracle_direct"] or c["oracle_scripted"])
+
+
+def test_stage_timeouts_split_infra_from_agent_timeout(tmp_path):
+    def make_ep(stop):
+        return {
+            "run": {"name": "decompile--deepseek-flash--bash--x"},
+            "task": {"data": {"id": "decompile-l9-1000000"}},
+            "traces": [{"stop_condition": stop, "errors": [], "rewards": {}}],
+            "errors": [],
+        }
+
+    f = tmp_path / "traces.jsonl"
+    f.write_text(
+        "".join(
+            json.dumps(make_ep(s)) + "\n"
+            for s in ("setup_timeout", "finalize_timeout", "scoring_timeout", "agent_timeout")
+        )
+    )
+    rows = _rows(f)
+    assert [r["harness_error"] for r in rows] == [True, True, True, False]
+    assert all(r["provider_error"] is False for r in rows)
+

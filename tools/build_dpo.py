@@ -22,9 +22,21 @@ sys.path.insert(0, str(Path(__file__).parent))
 from build_sft import convert
 
 EVAL_SEED_BASE = 1_000_000
-INFRA = {"provider_error", "harness_error", "sandbox_error"}
+INFRA = {
+    "provider_error",
+    "harness_error",
+    "sandbox_error",
+    "setup_timeout",
+    "finalize_timeout",
+    "scoring_timeout",
+}
 STUDENT = ("re-v3c", "re-v5", "re-tmp", "re-sft", "qwen3-4b-inst-base", "qwen3-1p7b")
-NOUN = {"decompile": "program", "formats": "reader", "keygen": "checker"}
+NOUN = {
+    "decompile": "program",
+    "formats": "reader",
+    "keygen": "checker",
+    "protocol": "program",
+}
 OLD_SENT = (
     "Grading runs in a fresh sandbox where the provided {n} is not present and "
     "starting subprocesses is blocked, so the solution must be self-contained "
@@ -85,9 +97,12 @@ def build(src, max_chars, rej_chars, per_key=2):
         row = solved.get((fam, lvl, seed))
         if row is None:
             continue
+        noun = NOUN.get(fam)
         if prompt == row["messages"][1]["content"]:
             diff = "same"
-        elif _ungrade(prompt or "", NOUN[fam]) == _ungrade(row["messages"][1]["content"], NOUN[fam]):
+        elif noun is not None and _ungrade(prompt or "", noun) == _ungrade(
+            row["messages"][1]["content"], noun
+        ):
             diff = "grading-sentence"
         else:
             continue
