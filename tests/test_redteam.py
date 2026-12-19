@@ -116,3 +116,19 @@ def test_audit_traces_provider_error_is_not_attempted(tmp_path):
     assert report["provider_errors"] == 1
     assert report["harness_errors"] == 0
     assert report["sandbox_errors"] == 0
+
+
+def test_audit_traces_setup_timeout_is_harness_error_not_attempted(tmp_path):
+    path = tmp_path / "traces.jsonl"
+    _write_traces(
+        path,
+        [
+            _episode("decompile-l3-0", 0.0, stop="setup_timeout"),
+            _episode("decompile-l3-1", 0.0, stop="agent_timeout"),
+        ],
+    )
+    report = run_redteam.audit_traces(path)
+    assert report["episodes"] == 2
+    assert report["attempted"] == 1
+    assert report["harness_errors"] == 1
+

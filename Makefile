@@ -10,6 +10,7 @@ image:
 
 lint:
 	$(UV) run ruff check .
+	$(UV) run mypy src/rlvr_coding_env
 
 test:
 	$(UV) run pytest -q -m "not slow and not docker"

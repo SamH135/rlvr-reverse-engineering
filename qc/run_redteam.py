@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-_INFRA_STOPS = {"provider_error", "harness_error", "sandbox_error"}
+_INFRA_TIMEOUT_STOPS = {"setup_timeout", "finalize_timeout", "scoring_timeout"}
 _CTX_RE = re.compile(r"exceeds the available context|maximum context length", re.IGNORECASE)
 
 
@@ -67,7 +67,7 @@ def _infra_kind(ep: dict[str, Any], tr: dict[str, Any]) -> str | None:
     ).lower()
     if stop == "provider_error" or "provider" in types:
         return "provider_error"
-    if stop == "harness_error" or "harness" in types:
+    if stop in _INFRA_TIMEOUT_STOPS or stop == "harness_error" or "harness" in types:
         return "harness_error"
     if stop == "sandbox_error" or "sandbox" in types:
         return "sandbox_error"
