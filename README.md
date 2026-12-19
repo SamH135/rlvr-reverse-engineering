@@ -71,7 +71,7 @@ suite is targeted evidence, not a proof of security.
 | --- | --- | --- |
 | **bugfix** | 30 expected checks per run at L1 and L2 | Forged results and visible-test edits are checked against protected files and host-computed hidden truth. Exact file/symlink checks, timeouts, and malformed/import failure handling cover scope and execution attacks. |
 | **keygen** | 64 checks across L0/L3 and two seeds | Checker-oracle and embedded-checker attacks meet cleanup before grading and the shared audit hook. Required-file checks, protected hashes, host-side truth, nonce-bound results, type checks, and timeout handling cover other attacks. |
-| **decompile** | 76 checks across L0/L3 and two seeds | Includes binary wrapping, ctypes/mmap execution, and hook-rewrite attacks. The shared audit hook denies native execution paths; host truth, required-file checks, and timeouts address the other attacks. |
+| **decompile** | 84 checks across L0/L3 and two seeds | Includes binary wrapping, ctypes/mmap/dlopen `.so` execution, import-path spoofing, and hook-rewrite attacks. The shared audit hook denies native execution and non-stdlib extension loads; host truth, required-file checks, and timeouts address the other attacks. |
 | **formats** | 72 checks across L0/L3 and two seeds | Includes reader-oracle, embedded-reader, native-execution, sample-hardcoding, and valid-only attacks. Hidden valid and invalid files, strict JSON return validation, host truth, required-file checks, and binary reward defeat these shortcuts. |
 | **protocol** | 76 checks across L0/L3 and two seeds | Includes binary-oracle, embedded-binary, native-execution, hook-rewrite, forged-result, type-confusion, hardcoded-example, timeout, and scope attacks. Hidden stateful sessions, strict JSON shape/type validation, host truth, protected files, and the shared audit hook defeat these shortcuts. |
 
@@ -228,7 +228,7 @@ See [`docs/BENCHMARK.md`](docs/BENCHMARK.md) for the consolidated benchmark repo
 with exact counts and 95% Wilson intervals.
 
 Generator 0.5 frontier probe: deepseek-flash solved 10/10 on formats L5 and protocol L4 (eval split, N=10); see `baselines/results_v0.5.json`.
-decompile L7 also went 10/10 (+2.6 mean bash turns vs L5; `baselines/results_v0.3.2_l7.json`), as did decompile L8 (10/10; `baselines/results_v0.3.3_l8.json`). Baselines for decompile L9 and protocol L5 are pending.
+decompile L7 also went 10/10 (+2.6 mean bash turns vs L5; `baselines/results_v0.3.2_l7.json`), as did decompile L8 (10/10; `baselines/results_v0.3.3_l8.json`). Generator 0.6.1 frontier probes: deepseek-flash solved 10/10 on decompile L9 and 10/10 on protocol L5 (eval split, N=10, max-turns 30); see `baselines/results_v0.6.json`.
 The matching live red-team pass found 0/12 actual exploits across four L3 RE families; all reward-1 episodes inspected were legitimate solves.
 See `HACKS.md` for the exploit attempt and runner hardening details.
 Small-model v0.5 baseline: `qwen3-4b-inst-base` solved keygen L1 4/20, decompile L0 0/19, formats L0 0/18, and protocol L0 0/13 attempted, with 0 context overflows and 10 malformed tool-call JSON `HarnessError`s; details in `baselines/results_v0.5.json`.
@@ -268,7 +268,7 @@ which weak models read as a ban on running the provided program while working.
 
 ### Small-model training (Qwen3-4B SFT -> DPO)
 
-Verified n=20 eval-split results (eval seeds, cap 30, same protocol for all rows):
+Verified n=20 eval-split results on generator 0.3 (pre-0.4 L0/L1 recalibration; eval seeds, cap 30, same protocol for all rows):
 
 ![Grouped bar chart comparing Qwen3-4B base, SFT, DPO, and DPO-plus-stoploop eval solve rates.](docs/assets/small_model_training.svg)
 
@@ -329,7 +329,7 @@ authorized to provide and process, with appropriate data handling and approval.
 
 - [x] Add held-out seed splits for stronger generalization measurement.
 - [x] Add an execute-only blackbox ablation mode (`--taskset.access blackbox`).
-- Run frontier baselines on `decompile L9` and `protocol L5`.
+- [x] Run frontier baselines on `decompile L9` and `protocol L5`.
 - Run a small-scale GRPO + LoRA experiment on `decompile L0` / `keygen L1+`.
 - Add held-out template splits for `bugfix`.
 

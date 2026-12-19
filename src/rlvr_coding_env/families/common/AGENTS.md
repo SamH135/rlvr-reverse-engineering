@@ -15,8 +15,9 @@ Bugfix uses `guards.py` but has its own runner/grading. Rationale: `docs/DESIGN.
 - Exact return types: `str`; `type(v) is int` in uint32 range (no bool); JSON dict or `None` with str keys and int/str/None/list/dict values (no float/bool).
 - Caps: deliverable 16 KiB; result 1,000,000 bytes (defined in both files, keep equal); runner 20s, exit 124/137 = timeout.
 - Extra files pass scope and are deleted before import. Don't revert to an exact file set (DESIGN decision 7).
-- Audit hook denies process creation, `ctypes`/`mmap`/`cffi`/`_posixsubprocess`, `/proc` opens, rewriting `__code__`/`__closure__`/`__defaults__`. Loosening it reopens binary-wrap. A pure-Python emulator of the binary is legitimate.
+- Audit hook binds its helper primitives at definition time, normalizes audit paths with hook-local state, and denies process creation, `ctypes`/`mmap`/`cffi`/`_posixsubprocess`/`_imp`/`imp`, non-stdlib module/extension origins (`dlopen`), `/proc` opens, candidate-phase file writes, off-main-thread file mutations in any phase, `sys._getframe`/`gc.get_*`, and rewriting `__code__`/`__closure__`/`__defaults__`/`__kwdefaults__`/`__dict__`. Loosening it reopens binary-wrap. A pure-Python emulator of the binary is legitimate.
 - Runner errors become `{"ok": False}` cases, never crashes.
+- The result writer uses only pre-candidate captures (fresh `_json.Encoder` C instances, captured `os.*` C functions, pre-computed paths), masks blockable signals for the write window, and hard-exits with `os._exit(0)` right after the atomic rename so no atexit/finalizer/thread code can touch the result. Never reintroduce stock `json.dumps`, `pathlib` methods, or normal interpreter shutdown to the write path; note `os.open` audit events carry flags at `args[2]` (not `args[1]`) and `os.replace` fires `os.rename`.
 
 ## Writing and testing changes
 - Edited `runner.py` or `grading.py`: `uv run pytest tests/test_common_runner.py tests/test_keygen.py -q`, then once at the end all four attack suites (Docker).

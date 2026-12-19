@@ -19,7 +19,7 @@ Updated: 2026-11-23. Numbers live in `baselines/results_dpo_v1.json`; this file 
 
 ## Data state
 - `sft/train_v3.jsonl` — 406 chosen rows (deepseek + swe2 formats + 1 mistral)
-- `sft/train_v5.jsonl` — 537 rows = v4 (456) + 42 later swe2 solves + 39 deepseek solves missed by raw build. Audit: all prompts match current taskset, levels <=4, train seeds, <=16k chars, no dup keys; prompt_c suffix appended to the swe2 rows (they were collected without it). Excluded: gemma-26b (messy, redundant post-solve tool calls), deepseek L5/L6 (held out), 31 swe2 rows >16k chars (formats L2/L3), 58 raw rows whose prompts no longer match the current generators.
+- `sft/train_v5.jsonl` — 537 rows = v4 (456) + 42 later swe2 solves + 39 deepseek solves missed by raw build. Built on generator 0.3: levels <=4, train seeds, <=16k chars, no dup keys; prompt_c suffix appended to the swe2 rows (they were collected without it). Note: 101/537 rows (`decompile L0`: 55, `keygen L1`: 46) predate the 0.4 L0/L1 cliff recalibration (`keygen` L1–L4 also changed seed mixing in 0.7). Excluded: gemma-26b (messy, redundant post-solve tool calls), deepseek L5/L6 (held out), 31 swe2 rows >16k chars (formats L2/L3), 58 raw rows whose prompts no longer matched 0.3.5.
 - `sft/dpo_v1.jsonl` — 81 real pairs (decompile 31, keygen 50)
 - `sft/dpo_synth.jsonl` — 121 synthetic early-quit pairs
 - `tmp_dpo_audit/dpo_v5_candidate.jsonl` — superseded snapshot; was 128 pairs vs re-v5 policy, only 35 on-policy. Rebuilt after chain-2 drained into the two files below.

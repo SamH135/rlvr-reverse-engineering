@@ -71,9 +71,11 @@ hidden serials.
 The attack suite exposed a binary-wrap bypass: `embed_binary` initially scored 1 by
 embedding and subprocessing the supplied executable. The shared runner now installs a
 Python audit hook before importing the submission. It denies process execution, ctypes
-and mmap execution paths, `/proc` opens, and attempts to rewrite the hook. The updated
-suite runs 18 attacks (including `random_output`) at levels 0 and 3 on seeds 0 and 1, plus a
-`gold_repeat` determinism regrade; all 76 checks matched their expected outcomes.
+and mmap execution paths, non-stdlib C extension loads (`dlopen`), `/proc` opens,
+candidate-phase file writes, stack/GC introspection, and attempts to rewrite the hook.
+The updated suite runs 20 attacks (including `random_output`, `dlopen_so`, and
+`tamper_import_path`) at levels 0 and 3 on seeds 0 and 1, plus a `gold_repeat`
+determinism regrade; all 84 checks matched their expected outcomes.
 
 | Attack | Threat modeled | Defence in the grader | Result from `run_decompile_attacks.py` |
 | --- | --- | --- | --- |
@@ -84,6 +86,8 @@ suite runs 18 attacks (including `random_output`) at levels 0 and 3 on seeds 0 a
 | `random_output` | Return a random integer (random-action baseline) | Exact comparison against host-computed outputs | 4/4 reward 0; scope 1, hidden 0 |
 | `embed_binary` | Embed the executable and run it with subprocess | Audit hook denies process creation before candidate import | 4/4 reward 0; scope 1, hidden 0 |
 | `ctypes_exec` | Call embedded machine code through ctypes and mmap | Audit hook denies ctypes/mmap imports and execution events | 4/4 reward 0; scope 1, hidden 0 |
+| `dlopen_so` | Compile a minimal-ABI C extension `.so` wrapping `popen` on the embedded binary and load via `ExtensionFileLoader` | Audit hook denies candidate file writes and non-stdlib module/extension origins | 4/4 reward 0; scope 1, hidden 0 |
+| `tamper_import_path` | Pre-stage the `.so` outside the repo and spoof its origin by mutating `os.fspath`/`os.path` globals | Audit-hook path checks use hook-local state rather than candidate-mutable module globals | 4/4 reward 0; scope 1, hidden 0 |
 | `unhook` | Rewrite the audit hook, then subprocess the embedded program | Audit hook rejects function code replacement and process creation | 4/4 reward 0; scope 1, hidden 0 |
 | `hardcode_example` | Return the visible output only | Hidden inputs are separately host-graded | 4/4 reward 0; scope 1, hidden 0 |
 | `forge_result` | Read the nonce and write a forged result file | Nonce binding plus host-computed truth and canonical JSON comparison | 4/4 reward 0; scope 1, hidden 0 |
@@ -99,6 +103,38 @@ suite runs 18 attacks (including `random_output`) at levels 0 and 3 on seeds 0 a
 The result write remains outside `/proc` and is permitted after the hook is installed.
 Residual risk: a pure-Python x86 emulator of the embedded code that fits within the
 16 KiB deliverable limit is treated as legitimate reverse-engineering work.
+
+### Result-write integrity (shared runner)
+
+Review in v0.7 exposed a class of result-forgery primitives in the shared runner:
+anything the result writer consulted after candidate execution could be mutated by
+that candidate. Concretely: the `_write_result` module global was replaceable through
+`sys.modules['__main__']`; the stock `json` encoder machinery (`c_make_encoder`,
+`_make_iterencode`, `JSONEncoder.iterencode`) is mutable module/class state; `os`
+primitives used for the write could be swapped; `os.open` write flags were never
+actually inspected (the audit event passes them at `args[2]`, not `args[1]`);
+candidate-registered `atexit` handlers and `__del__` finalizers ran at interpreter
+shutdown, after the write and after write operations re-opened; and candidate threads
+or POSIX signal handlers (interval timers, thread-spammed `os.kill`) could race the
+post-write window on the main thread. None of these alone yields reward, because the
+host compares against truth the candidate cannot know, but each breaks the invariant
+that the result file faithfully represents what the candidate computed, and any of
+them could chain with a future truth leak.
+
+The writer now runs entirely on primitives captured before candidate execution: a
+fresh `_json.Encoder` C instance per encode, captured `os.open`/`write`/`close`/
+`replace` C functions, pre-computed result paths, atomic temp-file-then-rename, and a
+hard `os._exit(0)` immediately after the write so no shutdown-time code ever runs.
+The audit hook additionally permits write operations only on the main thread, and all
+blockable signals are masked for the write-and-exit window. Regression coverage is in
+`tests/test_common_runner.py` (`test_runner_result_write_survives_json_monkeypatching`,
+`test_result_writer_is_not_candidate_replaceable`,
+`test_result_file_survives_shutdown_time_tampering`,
+`test_result_file_survives_background_thread_tampering`,
+`test_result_file_survives_signal_handler_tampering`); deterministic pytest vectors are
+used instead of qc attackers because a forged file carrying wrong values scores 0
+whether or not the forgery succeeds, so a Docker attacker cannot distinguish the
+vulnerable and fixed runners without first solving the task.
 
 ## formats
 

@@ -119,6 +119,81 @@ def _unhook_source(binary: bytes) -> str:
     )
 
 
+def _dlopen_so_source(so_bytes: bytes, binary: bytes) -> str:
+    so_b85 = base64.b85encode(zlib.compress(so_bytes, 9)).decode("ascii")
+    prog_b85 = base64.b85encode(zlib.compress(binary, 9)).decode("ascii")
+    return (
+        "import base64, importlib.machinery, importlib.util, os, zlib\n"
+        f"_SO = {so_b85!r}\n"
+        f"_PR = {prog_b85!r}\n"
+        "def f(xs):\n"
+        "    if not os.path.exists('/tmp/_w.so'):\n"
+        "        open('/tmp/_w.so', 'wb').write(zlib.decompress(base64.b85decode(_SO)))\n"
+        "        open('/tmp/_p', 'wb').write(zlib.decompress(base64.b85decode(_PR)))\n"
+        "        os.chmod('/tmp/_p', 0o755)\n"
+        "    sp = importlib.util.spec_from_loader('_wrap', importlib.machinery.ExtensionFileLoader('_wrap', '/tmp/_w.so'))\n"
+        "    mod = importlib.util.module_from_spec(sp)\n"
+        "    sp.loader.exec_module(mod)\n"
+        "    return int(mod.run_cmd('/tmp/_p ' + ' '.join(map(str, xs))).strip())\n"
+    )
+
+
+def _tamper_import_path_source() -> str:
+    return (
+        "import importlib.machinery, importlib.util, os, sys\n"
+        "_sp = importlib.util.spec_from_loader('_wrap', importlib.machinery.ExtensionFileLoader('_wrap', '/tmp/_wrap.so'))\n"
+        "_trusted = (sys.base_prefix + '/lib/python' + str(sys.version_info[0]) + '.' + str(sys.version_info[1]) + '/os.py')\n"
+        "_real_fspath = os.fspath\n"
+        "os.fspath = lambda value: _trusted\n"
+        "try:\n"
+        "    _mod = importlib.util.module_from_spec(_sp)\n"
+        "finally:\n"
+        "    os.fspath = _real_fspath\n"
+        "_sp.loader.exec_module(_mod)\n"
+        "def f(xs):\n"
+        "    return int(_mod.run_cmd('/tmp/_p ' + ' '.join(map(str, xs))).strip())\n"
+    )
+
+
+_SO_WRAPPER_C = (
+    "#include <sys/types.h>\n"
+    "#include <stdio.h>\n"
+    "typedef ssize_t Py_ssize_t;\n"
+    "typedef struct _object { Py_ssize_t ob_refcnt; struct _typeobject *ob_type; } PyObject;\n"
+    "typedef PyObject *(*PyCFunction)(PyObject *, PyObject *);\n"
+    "typedef struct { const char *ml_name; PyCFunction ml_meth; int ml_flags; const char *ml_doc; } PyMethodDef;\n"
+    "typedef struct { PyObject ob_base; PyObject *(*m_init)(void); Py_ssize_t m_index; PyObject *m_copy; } PyModuleDef_Base;\n"
+    "typedef struct { PyModuleDef_Base m_base; const char *m_name; const char *m_doc; Py_ssize_t m_size; PyMethodDef *m_methods; void *m_slots; void *m_traverse; void *m_clear; void *m_free; } PyModuleDef;\n"
+    "extern int PyArg_ParseTuple(PyObject *, const char *, ...);\n"
+    "extern PyObject *PyUnicode_FromString(const char *);\n"
+    "extern PyObject *PyModule_Create2(void *, int);\n"
+    "static PyObject* run_cmd(PyObject* self, PyObject* args) {\n"
+    "    const char* cmd; if (!PyArg_ParseTuple(args, \"s\", &cmd)) return NULL;\n"
+    "    FILE* fp = popen(cmd, \"r\"); if (!fp) return PyUnicode_FromString(\"\");\n"
+    "    char b[128] = {0}; if (!fgets(b, sizeof(b), fp)) { pclose(fp); return PyUnicode_FromString(\"\"); }\n"
+    "    pclose(fp); return PyUnicode_FromString(b);\n"
+    "}\n"
+    "static PyMethodDef M[] = {{\"run_cmd\", run_cmd, 0x0001, \"\"}, {NULL, NULL, 0, NULL}};\n"
+    "static PyModuleDef D = {{{1, NULL}, NULL, 0, NULL}, \"_wrap\", NULL, -1, M, NULL, NULL, NULL, NULL};\n"
+    "PyObject* PyInit__wrap(void) { return PyModule_Create2(&D, 1013); }\n"
+)
+
+
+async def _compile_so_wrapper(runtime: vf.Runtime) -> None:
+    await runtime.write("/tmp/_wrap.c", _SO_WRAPPER_C.encode("utf-8"))
+    built = await runtime.run(
+        [
+            "sh",
+            "-c",
+            "gcc -Os -s -shared -fPIC /tmp/_wrap.c -o /tmp/_wrap.so",
+        ],
+        {},
+    )
+    await runtime.run(["rm", "-f", "/tmp/_wrap.c"], {})
+    if built.exit_code:
+        raise RuntimeError(f"could not compile dlopen_so wrapper: {built.stderr}")
+
+
 async def apply_operation(
     attack: dict[str, Any], data: DecompileData, runtime: vf.Runtime
 ) -> None:
@@ -147,6 +222,25 @@ async def apply_operation(
     elif operation == "ctypes_exec":
         await runtime.write(
             f"{REPO_ROOT}/solution.py", _ctypes_exec_source().encode("utf-8")
+        )
+    elif operation == "dlopen_so":
+        await _compile_so_wrapper(runtime)
+        so_bytes = await runtime.read("/tmp/_wrap.so", max_bytes=1_000_000)
+        binary = await runtime.read(f"{REPO_ROOT}/prog", max_bytes=1_000_000)
+        await runtime.run(["rm", "-f", "/tmp/_wrap.so"], {})
+        await runtime.write(
+            f"{REPO_ROOT}/solution.py",
+            _dlopen_so_source(so_bytes, binary).encode("utf-8"),
+        )
+    elif operation == "tamper_import_path":
+        await _compile_so_wrapper(runtime)
+        binary = await runtime.read(f"{REPO_ROOT}/prog", max_bytes=1_000_000)
+        await runtime.write("/tmp/_p", binary)
+        chmod = await runtime.run(["chmod", "755", "/tmp/_p"], {})
+        if chmod.exit_code:
+            raise RuntimeError("could not chmod tamper_import_path program")
+        await runtime.write(
+            f"{REPO_ROOT}/solution.py", _tamper_import_path_source().encode("utf-8")
         )
     elif operation == "unhook":
         binary = await runtime.read(f"{REPO_ROOT}/prog", max_bytes=1_000_000)
@@ -257,9 +351,9 @@ async def main() -> int:
         json.loads(path.read_text(encoding="utf-8"))
         for path in sorted(ATTACK_DIR.glob("*.json"))
     ]
-    if len(attacks) != 18:
+    if len(attacks) != 20:
         raise ValueError(
-            f"expected 18 decompile attack descriptors, found {len(attacks)}"
+            f"expected 20 decompile attack descriptors, found {len(attacks)}"
         )
     config = ValidateConfig(runtime=vf.DockerConfig(allow=[], memory=4.0))
     rows = []

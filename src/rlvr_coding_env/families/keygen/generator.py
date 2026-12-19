@@ -38,7 +38,7 @@ def _new_name(rng: random.Random) -> str:
 
 
 def _parameters(seed: int, level: int):
-    rng = random.Random(seed)
+    rng = random.Random(seed ^ (level * 0x9E3779B9))
     initial = rng.getrandbits(32)
     table = [rng.getrandbits(32) for _ in range(16)]
     operations: list[KeygenOp] = []
@@ -437,7 +437,7 @@ def generate(seed: int, level: int) -> KeygenInstance:
         final_b,
         key,
     )
-    name_rng = random.Random(seed ^ 0xA54FF53A)
+    name_rng = random.Random(seed ^ (level * 0x85EBCA6B) ^ 0xA54FF53A)
     example_name = _new_name(name_rng)
     hidden_names: list[str] = []
     while len(hidden_names) < 50:

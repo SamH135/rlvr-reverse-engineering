@@ -211,6 +211,7 @@ class BugfixTask(RolloutGuardMixin, vf.Task[BugfixData]):
         return float(
             grade["scope_ok"]
             and grade["runner_completed"]
+            and not grade.get("runner_timeout", False)
             and grade["hidden_pass_frac"] == 1.0
         )
 

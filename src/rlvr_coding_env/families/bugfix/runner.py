@@ -12,6 +12,7 @@ from typing import Any
 
 CACHE_DIRS = {"__pycache__", ".pytest_cache"}
 LIB_PATH = Path("/app/repo/lib.py")
+MAX_DELIVERABLE_BYTES = 16 * 1024
 MAX_RESULT_BYTES = 1_000_000
 
 
@@ -44,8 +45,16 @@ def check_scope(protected_path: Path) -> dict[str, Any]:
 
     expected_paths = set(protected)
     permitted_paths = expected_paths | {"lib.py"}
+    lib_file = root / "lib.py"
+    try:
+        lib_size_ok = (
+            lib_file.is_file() and lib_file.stat().st_size <= MAX_DELIVERABLE_BYTES
+        )
+    except OSError:
+        lib_size_ok = False
     valid = (
         not symlink_found
+        and lib_size_ok
         and set(actual) == permitted_paths
         and all(actual.get(path) == digest for path, digest in protected.items())
     )

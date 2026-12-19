@@ -101,12 +101,18 @@ class CurriculumTaskset(vf.Taskset[vf.Task, CurriculumTasksetConfig]):
         for index in order[:remaining]:
             counts[index] += 1
 
+        next_offset: dict[str, int] = {}
         tasks: list[vf.Task] = []
         for (family, level, _), count in zip(entries, counts, strict=True):
             taskset_type, config_type = FAMILIES[family]
+            offset = next_offset.get(family, self.config.seed_offset)
+            span = count or 1
+            if self.config.split == "train" and offset + span > EVAL_SEED_BASE:
+                raise ValueError("train split seed range reaches the eval range")
+            next_offset[family] = offset + count
             options = {
-                "num_tasks": count or 1,
-                "seed_offset": self.config.seed_offset,
+                "num_tasks": span,
+                "seed_offset": offset,
                 "split": self.config.split,
                 "level": level,
                 "loop_guard": self.config.loop_guard,

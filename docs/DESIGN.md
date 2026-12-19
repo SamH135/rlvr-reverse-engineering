@@ -209,3 +209,19 @@ third-party closed-source software is in the reward loop.
   and constants, and inert decoys. L5 transition tables are deterministically
   re-rolled (up to 64 attempts) when hidden sessions are degenerate. Existing
   family instances are unchanged.
+- `0.7` — QC audit hardening: `keygen` mixes `level` into its parameter and name
+  RNGs (`L0` unchanged; `L1–L6` no longer reuse serials/names across levels on the
+  same seed); `decompile` bounds `less_than` filter thresholds to
+  `[0x20000000, 0xE0000000]` and requires `>= 16` distinct hidden outputs plus
+  fixed-length value sensitivity (blocking double-XOR-fold cancellation and
+  near-constant filter wipeouts); `curriculum` advances `seed_offset` across
+  repeated families in `mix`; `protocol` prompts include the CLI example invocation;
+  `common/runner.py` binds `_deny` primitives at definition time, keeps audit-path
+  normalization independent of candidate-mutable module globals, and blocks
+  non-stdlib extension imports (`dlopen`), stack/GC introspection, and candidate
+  filesystem writes. The result writer is rebuilt on pre-candidate captures only
+  (fresh `_json.Encoder` C instances, captured `os.*` write primitives, atomic
+  temp-then-rename), masks blockable signals for the write window and hard-exits
+  with `os._exit(0)` so candidate-registered shutdown code, background threads and
+  signal handlers cannot rewrite the result file; the hook also inspects `os.open`
+  write flags correctly (`args[2]`) and denies file mutations off the main thread.

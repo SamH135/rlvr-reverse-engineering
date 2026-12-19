@@ -277,6 +277,8 @@ class ProtocolTaskset(vf.Taskset[ProtocolTask, ProtocolTasksetConfig]):
             source_note = (
                 " Its C source is in `proto.c`." if instance.level == 0 else ""
             )
+            cli_args = " ".join(f"{op}:{arg}" for op, arg in instance.example_events)
+            cli_example = f"./proto {cli_args}" if cli_args else "./proto"
             prompt = (
                 "A compiled stateful binary-protocol program is installed at "
                 f"{REPO_ROOT}/proto.{source_note} Run it as `./proto [op:arg ...]` "
@@ -284,7 +286,7 @@ class ProtocolTaskset(vf.Taskset[ProtocolTask, ProtocolTasksetConfig]):
                 "uint32. Each event is accepted or rejected depending on the hidden "
                 "finite-state machine, and the program prints canonical JSON with "
                 "`final_state` and one output per event (`null` when rejected).\n"
-                f"Example session: `{instance.example_events}` prints "
+                f"Example session: `{instance.example_events}` (`{cli_example}`) prints "
                 f"`{instance.example_output}`.\n\n"
                 f"Edit the stub at {REPO_ROOT}/protocol.py (it already exists; you "
                 "may also overwrite it with bash) defining "

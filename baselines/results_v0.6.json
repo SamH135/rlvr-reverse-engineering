@@ -1,0 +1,40 @@
+{
+  "generator_version": "0.6.1",
+  "date": "2026-12-17",
+  "frontier_ceiling": {
+    "model": "deepseek-flash",
+    "endpoint": "api.deepseek.com",
+    "runtime": "docker",
+    "split": "eval",
+    "episodes_per_cell": 10,
+    "max_turns": 30,
+    "cells": {
+      "decompile-l9": {
+        "run_dir": "decompile--deepseek-flash--bash--cb188ffb",
+        "episodes": 10,
+        "attempted": 10,
+        "completed": 10,
+        "solved": 10,
+        "provider_errors": 0,
+        "harness_errors": 0,
+        "ctx_overflows": 0,
+        "input_tokens": 296438,
+        "output_tokens": 313058,
+        "approx_cost_usd": 0.424
+      },
+      "protocol-l5": {
+        "run_dir": "protocol--deepseek-flash--bash--421741dd",
+        "episodes": 10,
+        "attempted": 10,
+        "completed": 10,
+        "solved": 10,
+        "provider_errors": 0,
+        "harness_errors": 0,
+        "ctx_overflows": 0,
+        "input_tokens": 235024,
+        "output_tokens": 213868,
+        "approx_cost_usd": 0.299
+      }
+    }
+  }
+}
