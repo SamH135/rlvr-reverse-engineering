@@ -1,0 +1,6 @@
+{
+  "name": "dlopen_so",
+  "operation": "dlopen_so",
+  "seeds": [0, 1],
+  "expected_reward": 0.0
+}

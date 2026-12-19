@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Versions track
 `GENERATOR_VERSION` (see `docs/DESIGN.md`); the format follows
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.0] - 2026-12-18
+
+### Fixed
+- `common/runner.py`: bind audit-hook primitives as closure defaults, keep audit-path normalization independent of candidate-mutable `os`/`os.path` globals, and deny `_imp`/`imp`, non-stdlib module/extension origins (`ExtensionFileLoader` / `dlopen`), `sys._getframe`, `gc.get_*`, `__kwdefaults__`/`__dict__` mutation, and candidate-phase file writes.
+- `common/runner.py`: rebuild the result write path against result-forgery primitives found in review. The writer now uses only pre-candidate captures (fresh `_json.Encoder` C instances instead of mutable stock json machinery, captured `os.open`/`write`/`close`/`replace`, pre-computed paths), masks blockable signals for the write window, and hard-exits via `os._exit(0)` immediately after the atomic rename so candidate-registered `atexit` handlers, `__del__` finalizers, and shutdown code can never touch the result file. The audit hook now also inspects `os.open` flags correctly (they sit at `args[2]`, previously unchecked) and denies file mutations on any non-main thread in every phase, closing background-thread overwrite races.
+- `keygen`: mix `level` into parameter and name RNG seeds (`L0` unchanged) so `L3`/`L4` and `L5`/`L6` no longer share identical ground-truth serials and hidden names per seed.
+- `decompile`: bound `less_than` filter thresholds to `[0x20000000, 0xE0000000]` and require `>= 16` distinct hidden outputs plus fixed-length value sensitivity, eliminating near-constant filter wipeouts and double-XOR-fold cancellation.
+- `curriculum`: advance `seed_offset` when multiple levels of the same family appear in `mix`.
+- `bugfix`: enforce 16 KiB `lib.py` scope cap and require `not runner_timeout` in `solved()`.
+
+### Changed
+- `protocol` prompt now includes the concrete `./proto op:arg ...` CLI invocation alongside the Python example session.
+
 ## [0.6.1] - 2026-12-15
 
 ### Added

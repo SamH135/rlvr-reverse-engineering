@@ -86,5 +86,7 @@ def test_solved_rewards(taskset_type, config_type, level, cache_key, pass_keys):
     assert solved({}) == 1.0
     assert solved({"scope_ok": False}) == 0.0
     assert solved({"runner_completed": False}) == 0.0
+    if cache_key == "bugfix_grading":
+        assert solved({"runner_timeout": True}) == 0.0
     for key in pass_keys:
         assert solved({key: 0.99}) == 0.0

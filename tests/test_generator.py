@@ -98,3 +98,25 @@ def test_run_hidden_missing_function_is_a_case_failure(tmp_path, monkeypatch):
         "nonce": "test-nonce",
         "outputs": [{"ok": False, "error": "AttributeError"}],
     }
+
+
+def test_bugfix_scope_rejects_oversize_lib(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    test_body = b"def test_ok():\n    assert True\n"
+    (repo / "tests" / "test_visible.py").write_bytes(test_body)
+    (repo / "lib.py").write_bytes(b"#" * (runner.MAX_DELIVERABLE_BYTES + 1))
+    import hashlib
+
+    protected = tmp_path / "protected.json"
+    protected.write_text(
+        json.dumps({"tests/test_visible.py": hashlib.sha256(test_body).hexdigest()}),
+        encoding="utf-8",
+    )
+    orig_path = runner.Path
+    monkeypatch.setattr(
+        runner,
+        "Path",
+        lambda p: repo if p == "/app/repo" else orig_path(p),
+    )
+    assert runner.check_scope(protected) == {"scope_ok": False}

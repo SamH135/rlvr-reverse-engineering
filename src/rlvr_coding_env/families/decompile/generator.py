@@ -197,7 +197,12 @@ def _stage(rng: random.Random) -> Stage:
         return Stage(kind, operation, value)
     if kind == "filter":
         operation = rng.choice(("zero_mask", "less_than", "index_mod"))
-        value = rng.randint(1, 7) if operation == "index_mod" else _word(rng)
+        if operation == "index_mod":
+            value = rng.randint(1, 7)
+        elif operation == "less_than":
+            value = rng.randint(0x20000000, 0xE0000000)
+        else:
+            value = _word(rng)
         return Stage(kind, operation, value)
     if kind == "fold":
         operation = rng.choice(("add", "xor", "mul_add"))
@@ -803,7 +808,12 @@ def _l9_map_stage(rng: random.Random) -> Stage:
 
 def _l9_filter_stage(rng: random.Random) -> Stage:
     operation = rng.choice(("zero_mask", "less_than", "index_mod"))
-    value = rng.randint(1, 7) if operation == "index_mod" else _word(rng)
+    if operation == "index_mod":
+        value = rng.randint(1, 7)
+    elif operation == "less_than":
+        value = rng.randint(0x20000000, 0xE0000000)
+    else:
+        value = _word(rng)
     return Stage("filter", operation, value)
 
 
@@ -1389,6 +1399,14 @@ def _l9_c_units(
     }
 
 
+def _is_nondegenerate(function: Any, hidden_inputs: list[list[int]]) -> bool:
+    return len({function(xs) for xs in hidden_inputs}) >= 16 and any(
+        function(xs) != function([x ^ 0x9E3779B9 for x in xs])
+        for xs in hidden_inputs
+        if xs
+    )
+
+
 def _generate_l9(seed: int) -> DecompileInstance:
     rng = random.Random(seed ^ (9 * 0x9E3779B9) ^ 0x243F6A88)
     input_rng = random.Random(seed ^ (9 * 0xBB67AE85) ^ 0x3C6EF372)
@@ -1431,7 +1449,7 @@ def _generate_l9(seed: int) -> DecompileInstance:
             namespace,
         )
         function = namespace["f"]
-        if len({function(xs) for xs in hidden_inputs}) > 1:
+        if _is_nondegenerate(function, hidden_inputs):
             break
         stages = _make_l9_stages(rng)
     else:
@@ -1520,7 +1538,7 @@ def generate(seed: int, level: int) -> DecompileInstance:
             namespace,
         )
         function = namespace["f"]
-        if len({function(xs) for xs in hidden_inputs}) > 1:
+        if _is_nondegenerate(function, hidden_inputs):
             break
         stages = _make_stages(rng, rng_level)
     else:

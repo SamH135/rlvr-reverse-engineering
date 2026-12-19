@@ -42,6 +42,47 @@ Failures count tasks with one or more failed checks. Keygen L0 has no provided b
 
 No failures.
 
+
 ## Docker gold/no-op validation
 
-Not recorded yet.
+| Family | Level | Split | Tasks | Gold valid | No-op valid |
+| --- | ---: | --- | ---: | ---: | ---: |
+| keygen | 0 | train | 5 | 5 | 5 |
+| keygen | 1 | train | 5 | 5 | 5 |
+| keygen | 2 | train | 5 | 5 | 5 |
+| keygen | 3 | train | 5 | 5 | 5 |
+| keygen | 4 | train | 5 | 5 | 5 |
+| keygen | 5 | train | 5 | 5 | 5 |
+| keygen | 6 | train | 5 | 5 | 5 |
+| keygen | 0 | eval | 3 | 3 | 3 |
+| keygen | 4 | eval | 3 | 3 | 3 |
+| decompile | 0 | train | 5 | 5 | 5 |
+| decompile | 1 | train | 5 | 5 | 5 |
+| decompile | 2 | train | 5 | 5 | 5 |
+| decompile | 3 | train | 5 | 5 | 5 |
+| decompile | 4 | train | 5 | 5 | 5 |
+| decompile | 5 | train | 5 | 5 | 5 |
+| decompile | 6 | train | 5 | 5 | 5 |
+| decompile | 7 | train | 5 | 5 | 5 |
+| decompile | 8 | train | 5 | 5 | 5 |
+| decompile | 9 | train | 5 | 5 | 5 |
+| decompile | 0 | eval | 3 | 3 | 3 |
+| decompile | 4 | eval | 3 | 3 | 3 |
+| formats | 0 | train | 5 | 5 | 5 |
+| formats | 1 | train | 5 | 5 | 5 |
+| formats | 2 | train | 5 | 5 | 5 |
+| formats | 3 | train | 5 | 5 | 5 |
+| formats | 4 | train | 5 | 5 | 5 |
+| formats | 5 | train | 5 | 5 | 5 |
+| formats | 0 | eval | 3 | 3 | 3 |
+| formats | 4 | eval | 3 | 3 | 3 |
+| protocol | 0 | train | 5 | 5 | 5 |
+| protocol | 1 | train | 5 | 5 | 5 |
+| protocol | 2 | train | 5 | 5 | 5 |
+| protocol | 3 | train | 5 | 5 | 5 |
+| protocol | 4 | train | 5 | 5 | 5 |
+| protocol | 5 | train | 5 | 5 | 5 |
+| protocol | 0 | eval | 3 | 3 | 3 |
+| protocol | 4 | eval | 3 | 3 | 3 |
+
+All gold and no-op validations were valid.

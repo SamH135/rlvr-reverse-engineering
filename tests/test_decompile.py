@@ -296,3 +296,19 @@ def test_decompile_taskset_loads_level_nine():
         "state.c",
     ]
 
+
+@pytest.mark.parametrize(
+    ("level", "seed"),
+    [(5, 78), (5, 200), (6, 50), (6, 172), (8, 1), (9, 284)],
+)
+def test_regression_seeds_are_diverse_and_value_dependent(level: int, seed: int):
+    instance = generate(seed, level)
+    reference = _reference(instance.reference_source)
+    outputs = [reference(xs) for xs in instance.hidden_inputs]
+    assert len(set(outputs)) >= 16
+    assert any(
+        reference(xs) != reference([x ^ 0x9E3779B9 for x in xs])
+        for xs in instance.hidden_inputs
+        if xs
+    )
+

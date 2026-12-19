@@ -135,3 +135,18 @@ def test_zero_quota_entries_are_still_validated():
                 mix="keygen:0:1000,decompile:99:0.0001",
             )
         )
+
+
+def test_multi_level_same_family_mix_uses_disjoint_seeds():
+    tasks = _load(
+        CurriculumTasksetConfig(
+            num_tasks=6,
+            mix="decompile:5:1,decompile:7:1,keygen:3:1,keygen:4:1",
+        )
+    )
+    decompile_seeds = [
+        task.data.seed for task in tasks if isinstance(task, DecompileTask)
+    ]
+    keygen_seeds = [task.data.seed for task in tasks if isinstance(task, KeygenTask)]
+    assert len(set(decompile_seeds)) == len(decompile_seeds)
+    assert len(set(keygen_seeds)) == len(keygen_seeds)

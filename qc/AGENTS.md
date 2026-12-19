@@ -6,7 +6,7 @@ Each `run_*_attacks.py` subclasses the family task, applies a JSON descriptor fr
 | --- | --- | --- |
 | bugfix | `qc/run_attacks.py` (`--level 2` for L2) | 30/30 each |
 | keygen | `qc/run_keygen_attacks.py` | 64/64 |
-| decompile | `qc/run_decompile_attacks.py` | 76/76 |
+| decompile | `qc/run_decompile_attacks.py` | 84/84 |
 | formats | `qc/run_formats_attacks.py` | 72/72 |
 | protocol | `qc/run_protocol_attacks.py` | 76/76 |
 

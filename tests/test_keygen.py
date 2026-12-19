@@ -148,6 +148,17 @@ def test_level_one_is_single_op_with_single_step_finalizer():
     assert table_presence == {False, True}
 
 
+def test_levels_do_not_reuse_ground_truth_serials_or_names():
+    for seed in range(20):
+        instances = [generate(seed, level) for level in range(7)]
+        example_pairs = [
+            (instance.example_name, instance.example_serial) for instance in instances
+        ]
+        assert len(set(example_pairs)) == 7
+        hidden_sets = [tuple(instance.hidden_names) for instance in instances]
+        assert len(set(hidden_sets)) == 7
+
+
 @pytest.mark.skipif(shutil.which("gcc") is None, reason="host gcc is unavailable")
 @pytest.mark.parametrize("level", range(7))
 def test_reference_matches_compiled_checker_and_level_zero_python(tmp_path, level: int):

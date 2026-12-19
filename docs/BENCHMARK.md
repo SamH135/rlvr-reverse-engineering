@@ -21,11 +21,11 @@ Nothing here is extrapolated.
 | decompile L8 (gen 0.3.3) | 10/10 [0.72, 1.00] | `baselines/results_v0.3.3_l8.json` |
 | formats L5 (gen 0.5, eval split) | 10/10 [0.72, 1.00] | `baselines/results_v0.5.json` |
 | protocol L4 (gen 0.5, eval split) | 10/10 [0.72, 1.00] | `baselines/results_v0.5.json` |
+| decompile L9 (gen 0.6.1, eval split) | 10/10 [0.72, 1.00] | `baselines/results_v0.6.json` |
+| protocol L5 (gen 0.6.1, eval split) | 10/10 [0.72, 1.00] | `baselines/results_v0.6.json` |
 
-Generator 0.3 cells: `N=10`/cell, train seeds 0–9, max-turns 30. Generator 0.5 cells:
-eval split, `N=10`, max-turns 30.
-
-Pending: `decompile L9` and `protocol L5` (multi-TU linked binaries added in 0.6/0.6.1).
+Generator 0.3 cells: `N=10`/cell, train seeds 0–9, max-turns 30. Generator 0.5 and
+0.6.1 cells: eval split, `N=10`, max-turns 30.
 
 ## Channel ablation: `blackbox` vs `default` (`deepseek-flash`)
 
